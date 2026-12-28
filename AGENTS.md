@@ -2,6 +2,14 @@
 
 What is unusual here. The README has the commands and the layout.
 
+- **An artifact is code that may be hostile.** Read "How an artifact is kept apart" in the
+  README before you change a header, the frame, or a route. A new way in or out gets an
+  attack in `tests/attack.spec.ts`, which also has to succeed without the protection.
+- **Never add a `GET` that changes something.** A new tab from an artifact reaches every
+  `GET` of the app with the password.
+- **Every query on `artifacts` leaves out what has `removed_at`,** and names its columns:
+  the file is in the same table, and up to 5 MB.
+- **No real artifact goes in the repo,** also not as an example in a test.
 - **Node comes from pnpm.** `package.json` pins it and pnpm downloads it. Run
   everything through `pnpm`: a bare `node` is the machine's own, which may be
   older.
@@ -12,13 +20,14 @@ What is unusual here. The README has the commands and the layout.
   the image. Code elsewhere works on a laptop, and a route that loads it with
   `import()` fails only when it is live.
 - **The server has another port at every `pnpm dev`.** Ask the API through the
-  address of the page, as in `http://localhost:5173/api/hello`. Vite prints that
+  address of the page, as in `http://localhost:5173/api/artifacts`. Vite prints that
   address, and takes the next port when another project runs.
 - **The API lives under `/api`,** in every project. What is missing there gets a
   404 as JSON. Any other address gets the page, unless it looks like a file.
-- **Every route has a schema for its answer,** in `src/contract`. A field that
+- **Every route has a schema for its answer,** in `src/contract`, but for the page of an
+  artifact, which is HTML. A field that
   the schema does not have is left out of the answer without a word. Put routes
-  in a plugin, as in `src/server/hello.ts`: the server refuses one that is added
+  in a plugin, as in `src/server/artifacts.ts`: the server refuses one that is added
   to the app directly.
 - **`contract.json` is written by `pnpm platform contract`,** and holds only the
   routes that say who uses them. Commit it with the change. A change that breaks
@@ -38,8 +47,6 @@ What is unusual here. The README has the commands and the layout.
   with `useInfiniteQuery(pagesOf('/api/…', schema))`.
 - **Dates come from `@vyoh/server/dates`,** and not from `Intl`, which writes others in
   Safari. A moment has a zone (`z.iso.datetime()`), and a day has none (`z.iso.date()`).
-- **A `GET` never changes anything.** The server refuses a change from a page of another
-  site, and a link on any site can send a `GET`.
 - **Refuse a request with `Refusal`** from `@vyoh/server`. Its text and its list are for
   the visitor. `ask()` gives both to the page, so a form can show each message beside
   its field.
@@ -73,8 +80,7 @@ What is unusual here. The README has the commands and the layout.
   the hash behind it.
 - **After a change in `src/server/db/schema.ts`, run `pnpm db:generate`** and
   commit what it writes. A migration that is on `main` is never changed or
-  removed: a new one corrects it. Only the example can be replaced, until the
-  project is online. "The database" in the README says how.
+  removed: a new one corrects it.
 - **Removing or renaming a column, or making one required, takes two merges,**
   because the version from before still runs while a migration does. To remove
   one, the first merge takes it out of `schema.ts`, without `pnpm db:generate`:
@@ -82,7 +88,7 @@ What is unusual here. The README has the commands and the layout.
   needs a migration by hand that makes it optional. Once this is live, the second
   merge runs `pnpm db:generate`. Read "Migrations" in the README of
   `@vyoh/platform` first.
-- **A list that can grow comes from `pageOf()`,** as in `src/server/notes.ts`, and needs
+- **A list that can grow comes from `pageOf()`,** as in `src/server/artifacts.ts`, and needs
   an index on the columns it is sorted by. The README of `@vyoh/server` says which.
 - **These places are fixed:** `src/server/db/schema.ts`, which exports every
   table, `src/server/db/migrations`, and `src/server/migrate.ts`, which the

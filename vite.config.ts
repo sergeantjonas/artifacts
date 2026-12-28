@@ -21,6 +21,8 @@ export default defineConfig({
     },
   },
   server: {
+    // The server has its own, stricter one in `src/server/policy.ts`. Here the port can change.
+    headers: { 'content-security-policy': "frame-src 'self'; frame-ancestors 'none'" },
     // In development Vite serves the page and passes the rest on to Fastify.
     // Written out, because the short form gives the server another host than the page has.
     // It then takes a change from a phone in the same network for one from another site.

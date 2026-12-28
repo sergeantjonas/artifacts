@@ -8,6 +8,8 @@ if (!baseURL) {
 export default defineConfig({
   testDir: 'tests',
   testMatch: '*.spec.ts',
+  // `pnpm verify` installs the browsers of the first two projects only.
+  globalSetup: './tests/install-firefox.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
@@ -16,5 +18,7 @@ export default defineConfig({
     // WebKit is the engine of Safari, which is what an iPhone runs.
     { name: 'phone', use: { ...devices['iPhone 15'] } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    // What the sandbox stops differs from one engine to another.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: 'attack.spec.ts' },
   ],
 });

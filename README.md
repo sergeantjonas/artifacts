@@ -4,6 +4,45 @@ Keeps my Claude artifacts, each in a sandbox of its own.
 
 For own use, without support. It has no licence.
 
+It shows a list of artifacts, and each one in a frame that cannot reach the app. Only the
+owner gets in, with the password that nginx asks for. There is no form yet, so a file comes
+in with `curl`.
+
+## Adding an artifact
+
+```sh
+curl --fail-with-body --user NAME --header 'content-type: text/html' \
+  --upload-file page.html \
+  "https://artifacts.vyoh.gg/api/artifacts/$(uuidgen | tr A-Z a-z)/file"
+```
+
+`NAME` is the one that nginx knows, and `curl` asks for the password. The id is made up here, so sending the same command again
+with that id gives the artifact another file. The title is the `<title>` in the file.
+
+- **One HTML file of 5 MB at most.** An artifact of more files does not work.
+- **Scripts, styles and fonts** load from the hosts that claude.ai allows its artifacts.
+  Data and pictures from elsewhere do not, and neither does `window.claude`.
+- **What an artifact keeps in `localStorage`** is gone when its page closes.
+- **Real artifacts never go in this repo.** It is public, and those can be private.
+
+## How an artifact is kept apart
+
+An artifact is a page with code of its own, and the browser would send the password along
+with whatever it asks of the app. Four things stop that, and each alone is not enough:
+
+1. **The header of the artifact** (`src/server/policy.ts`) puts it in a sandbox, and lets it
+   load only from a short list of hosts.
+2. **The header of the app's own pages** says that a frame in them can go to an artifact and
+   nowhere else, and that no page can show the app in a frame.
+3. **An artifact only goes to a frame.** Opened by itself, its address leads to the app. A
+   browser says which it is only over HTTPS, and Safari from 16.4 on.
+4. **`@vyoh/server` refuses a change** that a page of another site sends, and a page in a
+   sandbox counts as one. So a `GET` may never change anything here.
+
+`tests/attack.spec.ts` attacks the app from an artifact, in the engines of Chrome, Safari
+and Firefox, and does each attack once without all this. Two ways out stay open: a new tab
+after a click, and WebRTC. Only what is in the artifact or typed there can leave that way.
+
 ## Working on it
 
 You need pnpm and Docker. pnpm fetches the right Node itself: the version is in
@@ -32,9 +71,9 @@ such as `pnpm verify api`. The checks are:
 5. `api`: API tests
 6. `build`: build of the page and the image, with the page's size
 7. `page`: page tests against that image, at phone size in WebKit and at desktop
-   size in Chromium
+   size in Chromium, and the attacks in Firefox too
 
-The last one fetches both browsers the first time, about 170 MB.
+The last one fetches the browsers the first time.
 
 In a project that uses the contract of another one, `copies` comes after
 `contract`: the other project still does what the copy says. The README of
@@ -83,7 +122,7 @@ how to release the hold.
 | `src/contract/`  | the shape of what the API answers, shared by server and page |
 | `src/server/`    | the API                                                      |
 | `src/web/`       | the page, with its look in `look.css`                        |
-| `docs/look.md`   | what the look is for, to fill in before the first screen     |
+| `docs/look.md`   | what the look is for                                         |
 | `tests/`         | API tests (`*.test.ts`), page and image tests (`*.spec.ts`)  |
 | `.github/`       | the pipeline, the same in every project                      |
 
