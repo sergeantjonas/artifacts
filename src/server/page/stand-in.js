@@ -1,5 +1,7 @@
-// Goes in front of an artifact. Its sandbox has no storage, and an artifact that reads it
-// at its start would stop there. This one is in memory, until the page closes.
+// Goes in front of an artifact, for two things that it cannot do in its sandbox.
+
+// It has no storage, and an artifact that reads it at its start would stop there. This one
+// is in memory, until the page closes.
 for (const name of ['localStorage', 'sessionStorage']) {
   const items = new Map();
   const methods = {
@@ -30,3 +32,20 @@ for (const name of ['localStorage', 'sessionStorage']) {
   });
   Object.defineProperty(window, name, { value: storage, configurable: true });
 }
+
+// The frame may not leave the artifact, so a link to elsewhere would only show an error in
+// its place. It opens in a new tab, and one to the artifact itself stays.
+addEventListener(
+  'click',
+  (event) => {
+    // The first of the path, because `target` stops at the edge of a custom element.
+    const [target] = event.composedPath();
+    const link = target instanceof Element ? target.closest('a[href]') : null;
+    if (!link || !/^https?:$/.test(link.protocol)) return;
+    // Its own address, with another `?` or `#`.
+    if (link.origin === location.origin && link.pathname === location.pathname) return;
+    link.target = '_blank';
+    link.relList.add('noopener');
+  },
+  true,
+);

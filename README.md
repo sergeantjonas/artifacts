@@ -22,6 +22,7 @@ with that id gives the artifact another file. The title is the `<title>` in the 
 - **One HTML file of 5 MB at most.** An artifact of more files does not work.
 - **Scripts, styles and fonts** load from the hosts that claude.ai allows its artifacts.
   Data and pictures from elsewhere do not, and neither does `window.claude`.
+- **A link to another site** opens in a new tab.
 - **What an artifact keeps in `localStorage`** is gone when its page closes.
 - **Real artifacts never go in this repo.** It is public, and those can be private.
 
