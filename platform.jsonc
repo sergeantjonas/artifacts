@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/@vyoh/platform/project.schema.json",
+  "name": "artifacts", // a-z, 0-9 and dashes; folder, image and container
+  "address": "artifacts.vyoh.gg",
+  "database": "postgres-18",
+  "audience": "me" // "users", or "me" for a personal tool
+}
