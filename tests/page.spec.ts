@@ -164,6 +164,31 @@ test('gives an artifact the whole window under the bar', async ({ page, request 
   });
 });
 
+test('opens a link of an artifact to elsewhere in a new tab, and one in itself in place', async ({
+  page,
+  context,
+  request,
+}) => {
+  await context.route('https://example.com/**', (route) => route.fulfill({ body: 'elsewhere' }));
+  const links = `<a href="https://example.com/page">Out</a> <a href="#below">Down</a>
+    <a href="?tab=2">Tab</a>
+    <p style="margin-top: 200vh" id="below">Below</p>`;
+  await page.goto(`/a/${await add(request, `<!doctype html><title>Links</title>${links}`)}`);
+  const frame = page.frameLocator('iframe');
+
+  await frame.getByRole('link', { name: 'Down' }).click();
+  await expect(frame.getByText('Below')).toBeInViewport();
+  const [opened] = await Promise.all([
+    page.waitForEvent('popup'),
+    frame.getByRole('link', { name: 'Out' }).click(),
+  ]);
+  await expect(opened).toHaveURL('https://example.com/page');
+
+  await frame.getByRole('link', { name: 'Tab' }).click();
+  await expect.poll(() => page.frames()[1]?.url()).toContain('/page?tab=2');
+  await expect(frame.getByRole('link', { name: 'Out' })).toBeAttached();
+});
+
 test('goes to the page of the app when an artifact is opened by itself', async ({
   page,
   request,
