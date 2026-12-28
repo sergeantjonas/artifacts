@@ -152,8 +152,11 @@ test('a check of the server makes no version, and a request does, also after one
   expect(await status('/health')).toBe(200);
   expect(await kept(id)).toEqual([]);
   await db.execute(sql`alter table versions rename to away`);
-  expect(await status('/api/artifacts')).toBe(500);
-  await db.execute(sql`alter table away rename to versions`);
+  try {
+    expect(await status('/api/artifacts')).toBe(500);
+  } finally {
+    await db.execute(sql`alter table away rename to versions`);
+  }
   expect(await status('/api/artifacts')).toBe(200);
   await next.close();
   expect(await kept(id)).toEqual([[1, page('Late')]]);
@@ -163,7 +166,8 @@ test('the app without versions finds the newest file where it reads it', async (
   const id = newId();
   for (const title of ['One', 'Two']) await put(id, title);
 
-  const [row] = await db.select().from(artifacts);
+  const { title, file, size, hash } = artifacts;
+  const [row] = await db.select({ title, file, size, hash }).from(artifacts);
   expect(row).toMatchObject({
     title: 'Two',
     size: page('Two').length,
