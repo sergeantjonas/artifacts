@@ -1,0 +1,79 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "78c909a3-32f5-48a0-bfcd-110128fe5fb7",
+  "prevIds": [
+    "9867ec71-2774-4c4f-a0bd-88aa92162a17"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "file"
+      ],
+      "writes": [
+        "s|col|public.artifacts.file",
+        "n|col|public.artifacts.file",
+        "e|col|public.artifacts.file"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "size"
+      ],
+      "writes": [
+        "s|col|public.artifacts.size",
+        "n|col|public.artifacts.size",
+        "e|col|public.artifacts.size"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "hash"
+      ],
+      "writes": [
+        "s|col|public.artifacts.hash",
+        "n|col|public.artifacts.hash",
+        "e|col|public.artifacts.hash"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artifacts\",\"file\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artifacts\",\"size\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"artifacts\",\"hash\"]"
+    }
+  ]
+}

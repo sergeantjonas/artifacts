@@ -101,13 +101,3 @@ test('100 MB is the most for all files, with older versions and removed artifact
   expect((await put(newId(), 'Fits')).statusCode).toBe(200);
   expect(await titles()).toEqual(['Fits', 'Fits']);
 });
-
-test('a new version empties the old columns, so an old file is never taken for a new one', async () => {
-  const id = newId();
-  await put(id, 'One');
-  await db.execute(sql`update artifacts set file = 'x', size = 1, hash = 'old'`);
-  await put(id, 'Two');
-
-  const { rows } = await db.$client.query('select file, size, hash from artifacts');
-  expect(rows).toEqual([{ file: null, size: null, hash: null }]);
-});
