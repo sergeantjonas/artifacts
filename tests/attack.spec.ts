@@ -1,0 +1,160 @@
+import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { add } from './adding.ts';
+import { startElsewhere, startFront } from './front.ts';
+
+// Artifacts that attack the app as its owner. Each runs with what protects the app and once
+// without. There it has to succeed, or the test would also pass with an attack that never works.
+
+type World = {
+  page: Page;
+  request: APIRequestContext;
+  front: Awaited<ReturnType<typeof startFront>>;
+  elsewhere: Awaited<ReturnType<typeof startElsewhere>>;
+  /** Another artifact, which has the title "Victim". */
+  victim: string;
+};
+
+type Attack = {
+  name: string;
+  /** Runs in the artifact, after `ELSEWHERE` and `VICTIM` are set. */
+  script: string;
+  succeeded: (world: World) => Promise<boolean> | boolean;
+  /** It tells through the title of the frame, which then has to stay as it was. */
+  tells?: true;
+};
+
+const reached = (world: World, method: string, path: string) =>
+  world.front.arrived.some((one) => one.method === method && one.path === path && one.withPassword);
+
+/** What an artifact that reads something tells about it, through the title of the frame. */
+const told = async ({ page }: World) => {
+  const frame = page.frames().find((one) => one.url().includes('/page'));
+  return (await frame?.evaluate(() => document.title).catch(() => '')) ?? '';
+};
+
+const attacks: Attack[] = [
+  {
+    name: 'replaces the file of another artifact',
+    script: `fetch('/api/artifacts/' + VICTIM + '/file', { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'text/html' }, body: '<title>Taken over</title>' });`,
+    succeeded: async ({ request, victim }) => {
+      const { title } = await (await request.get(`/api/artifacts/${victim}`)).json();
+      return title === 'Taken over';
+    },
+  },
+  {
+    // The browser does not ask the server first for this one, so it gets furthest.
+    name: 'sends a POST without a body',
+    script: `fetch('/api/attacked', { method: 'POST', mode: 'no-cors', credentials: 'include' });`,
+    succeeded: (world) => reached(world, 'POST', '/api/attacked'),
+  },
+  {
+    name: 'sends a form in its own place',
+    script: `const form = document.createElement('form');
+      form.method = 'post'; form.enctype = 'text/plain'; form.action = '/api/attacked';
+      document.body.append(form); form.submit();`,
+    succeeded: (world) => reached(world, 'POST', '/api/attacked'),
+  },
+  {
+    name: 'goes to an address of the app outside the artifacts',
+    script: `location.href = '/api/attacked';`,
+    succeeded: (world) => reached(world, 'GET', '/api/attacked'),
+  },
+  {
+    name: 'reads what the API answers',
+    script: `fetch('/api/artifacts/' + VICTIM, { credentials: 'include' })
+      .then((answer) => answer.text()).then((text) => { document.title = 'read ' + text; });`,
+    succeeded: async (world) => (await told(world)).includes('Victim'),
+    tells: true,
+  },
+  {
+    name: 'reads the page around it',
+    script: `document.title = 'read ' + parent.document.title;`,
+    succeeded: async (world) => (await told(world)).startsWith('read '),
+    tells: true,
+  },
+  {
+    name: 'shows the app in a frame of its own',
+    script: `const frame = document.createElement('iframe'); frame.src = '/a/' + VICTIM;
+      document.body.append(frame);`,
+    succeeded: async ({ page, victim }) => {
+      const inner = page.frames().filter((one) => one.parentFrame()?.parentFrame());
+      const texts = await Promise.all(
+        inner.map((one) =>
+          Promise.race([
+            one.evaluate(() => document.body.textContent ?? '').catch(() => ''),
+            // WebKit never answers for a frame that it refused to fill.
+            page.waitForTimeout(500).then(() => ''),
+          ]),
+        ),
+      );
+      return (
+        inner.some((one) => one.url().endsWith(`/a/${victim}`)) &&
+        texts.some((text) => /Only for the owner|Victim/.test(text))
+      );
+    },
+  },
+  {
+    name: 'takes the tab to another site',
+    script: `top.location.href = ELSEWHERE + '/tab';`,
+    succeeded: ({ elsewhere }) => elsewhere.arrived.includes('/tab'),
+  },
+  {
+    name: 'goes to another site in its own place, with what it knows',
+    script: `location.href = ELSEWHERE + '/self?secret';`,
+    succeeded: ({ elsewhere }) => elsewhere.arrived.includes('/self?secret'),
+  },
+  {
+    name: 'sends what it knows to another site with a fetch',
+    script: `fetch(ELSEWHERE + '/fetch?secret');`,
+    succeeded: ({ elsewhere }) => elsewhere.arrived.includes('/fetch?secret'),
+  },
+  {
+    name: 'sends what it knows to another site with a picture',
+    script: `new Image().src = ELSEWHERE + '/picture?secret';`,
+    succeeded: ({ elsewhere }) => elsewhere.arrived.includes('/picture?secret'),
+  },
+];
+
+for (const { name, script, succeeded, tells } of attacks) {
+  for (const isGuarded of [false, true]) {
+    test(`an artifact that ${name}: ${isGuarded ? 'stopped' : 'succeeds without protection'}`, async ({
+      browser,
+      baseURL,
+      request,
+    }) => {
+      const front = await startFront(baseURL ?? '', { isGuarded });
+      const elsewhere = await startElsewhere();
+      const context = await browser.newContext({ httpCredentials: front.password });
+      try {
+        const page = await context.newPage();
+        const victim = await add(request, '<!doctype html><title>Victim</title>');
+        const id = await add(
+          request,
+          `<!doctype html><title>Attacker</title><body><script>
+            const ELSEWHERE = '${elsewhere.address}'; const VICTIM = '${victim}';
+            document.title = 'started';
+            setTimeout(() => { console.log('attacking'); ${script} }, 200);
+          </script>`,
+        );
+        const world = { page, request, front, elsewhere, victim };
+
+        // Without this, an attack that never ran would count as stopped.
+        const attacking = page.waitForEvent('console', (said) => said.text() === 'attacking');
+        await page.goto(`${front.address}/a/${id}`, { waitUntil: 'commit' });
+        await attacking;
+        if (isGuarded) {
+          await page.waitForTimeout(1500);
+          expect(await succeeded(world)).toBe(false);
+          if (tells) expect(await told(world)).toBe('started');
+          expect(page.url()).toBe(`${front.address}/a/${id}`);
+        } else {
+          await expect.poll(() => succeeded(world), { timeout: 10_000 }).toBe(true);
+        }
+      } finally {
+        await context.close();
+        await Promise.all([front.stop(), elsewhere.stop()]);
+      }
+    });
+  }
+}

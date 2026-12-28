@@ -3,5 +3,7 @@
   "name": "artifacts", // a-z, 0-9 and dashes; folder, image and container
   "address": "artifacts.vyoh.gg",
   "database": "postgres-18",
+  // Postgres gives a file as text of twice its size, so several at once need more than 256.
+  "memory": 512,
   "audience": "me" // "users", or "me" for a personal tool
 }

@@ -1,51 +1,104 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import { checkLook } from '@vyoh/ui/test';
-import { helloSchema } from '../src/contract/hello.ts';
+import { SANDBOX } from '../src/contract/sandbox.ts';
+import { add } from './adding.ts';
 
-const running = (page: Page) => page.getByRole('region', { name: 'What is running' });
+const artifact = (title: string, createdAt: string) => ({
+  id: crypto.randomUUID(),
+  title,
+  size: 48_200,
+  createdAt,
+});
+const PAGES = {
+  first: {
+    items: [
+      artifact('Orbits of the inner planets', '2026-12-28T10:00:00Z'),
+      // It is 1 December in Brussels by then.
+      artifact('Loan calculator', '2026-11-30T23:30:00Z'),
+      artifact('A title of one word: Donaudampfschifffahrtsgesellschaft', '2026-11-30T09:00:00Z'),
+    ],
+    next: 'more',
+  },
+  second: { items: [artifact('Tides', '2026-11-02T10:00:00Z')], next: null },
+};
 
-/** Counts the requests for a page, so a reload that is still loading counts too. */
-function countReloads(page: Page): () => number {
-  let count = 0;
-  page.on('request', (request) => {
-    if (request.isNavigationRequest()) count += 1;
-  });
-  return () => count;
+/** Answers the list with artifacts of fixed days, because the image adds them today. */
+async function fillList(page: Page): Promise<void> {
+  await page.route('**/api/artifacts?*', (route) => route.fulfill({ json: PAGES.second }));
+  await page.route('**/api/artifacts', (route) => route.fulfill({ json: PAGES.first }));
 }
 
+const titles = (page: Page, month: string) =>
+  page.getByRole('region', { name: month }).getByRole('link');
+
 /**
- * Makes the page throw while React draws it, until `mended` is set. No answer of the
+ * Makes the page throw while React draws the list, until `mended` is set. No answer of the
  * server does that, because one that breaks the contract never gets there.
  */
 async function breakPage(page: Page): Promise<void> {
+  await fillList(page);
   await page.addInitScript(() => {
-    const { formatToParts } = Intl.DateTimeFormat.prototype;
-    Intl.DateTimeFormat.prototype.formatToParts = function (date) {
-      if ('mended' in window) return formatToParts.call(this, date);
+    const { groupBy } = Map;
+    Map.groupBy = (items, keyOf) => {
+      if ('mended' in window) return groupBy.call(Map, items, keyOf as never) as never;
       throw new Error('broken on purpose');
     };
   });
 }
 
+const TITLE = 'Tides, explained with sliders';
+const PAGE = `<!doctype html><html lang="en"><title>${TITLE}</title><h1>Tides</h1>
+<p id="kept"></p><script>
+  localStorage.setItem('level', 'high');
+  document.querySelector('#kept').textContent = 'The water is ' + localStorage.getItem('level');
+</script></html>`;
+
 const states = [
   {
-    name: 'with the data',
+    name: 'the list',
     open: async (page: Page) => {
+      await fillList(page);
       await page.goto('/');
-      await expect(running(page).getByText('Answering')).toBeVisible();
+      await expect(titles(page, 'December 2026')).toHaveCount(2);
     },
   },
   {
-    name: 'with the error',
+    name: 'an empty list',
     open: async (page: Page) => {
-      await page.route('**/api/hello', (route) => route.fulfill({ status: 500 }));
+      await page.route('**/api/artifacts', (route) =>
+        route.fulfill({ json: { items: [], next: null } }),
+      );
+      await page.goto('/');
+      await expect(page.getByText('Nothing here yet')).toBeVisible();
+    },
+  },
+  {
+    name: 'the list with an error',
+    open: async (page: Page) => {
+      await page.route('**/api/artifacts', (route) => route.fulfill({ status: 500 }));
       await page.goto('/');
       await expect(page.getByRole('alert')).toBeVisible();
     },
   },
   {
-    name: 'when the page itself breaks',
+    name: 'an artifact',
+    open: async (page: Page) => {
+      await page.goto(`/a/${await add(page.request, PAGE)}`);
+      await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
+      await expect(page.frameLocator('iframe').getByText('Tides')).toBeVisible();
+    },
+  },
+  {
+    name: 'an artifact with an error',
+    open: async (page: Page) => {
+      await page.route('**/api/artifacts/*', (route) => route.fulfill({ status: 500 }));
+      await page.goto(`/a/${crypto.randomUUID()}`);
+      await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
+    name: 'a page that breaks',
     open: async (page: Page) => {
       await breakPage(page);
       await page.goto('/');
@@ -53,93 +106,101 @@ const states = [
     },
   },
   {
-    name: 'on an address that leads nowhere',
+    name: 'an artifact that is not there',
     open: async (page: Page) => {
-      await page.goto('/nothing-here');
+      await page.goto(`/a/${crypto.randomUUID()}`);
       await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
     },
   },
 ];
 
-test('shows what the API answers', async ({ page, request }) => {
-  const hello = helloSchema.parse(await (await request.get('/api/hello')).json());
-
+test('lists the artifacts under the month in which they were added', async ({ page }) => {
+  await fillList(page);
   await page.goto('/');
 
-  await expect(running(page).getByText(hello.name, { exact: true })).toBeVisible();
-  await expect(running(page).getByText(hello.commit.slice(0, 12))).toBeVisible();
-  await expect(running(page).locator('time')).toHaveAttribute('datetime', hello.startedAt);
+  await expect(titles(page, 'December 2026')).toHaveText([/^Orbits.*28 Dec$/, /^Loan.*1 Dec$/]);
+  await expect(titles(page, 'November 2026')).toHaveText([/^A title.*30 Nov$/]);
+
+  await page.getByRole('button', { name: 'Show older ones' }).click();
+  await expect(titles(page, 'November 2026')).toHaveText([/^A title/, /^Tides.*2 Nov$/]);
+  await expect(page.getByRole('button', { name: 'Show older ones' })).toBeHidden();
 });
 
-test.describe('in Tokyo', () => {
-  test.use({ timezoneId: 'Asia/Tokyo' });
+test('opens an artifact from the list, and goes back', async ({ page, request }) => {
+  await add(request, PAGE);
+  await page.goto('/');
+  await page.getByRole('link', { name: TITLE }).first().click();
 
-  test('shows the time as it is there', async ({ page }) => {
-    const startedAt = '2026-09-03T17:56:00Z';
-    await page.route('**/api/hello', async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { ...(await response.json()), startedAt } });
-    });
-    await page.goto('/');
-    await expect(running(page).locator('time')).toHaveText('4 Sept 2026, 02:56');
+  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
+  await expect(page).toHaveTitle(TITLE);
+  // It runs its script, and has a storage of its own.
+  await expect(page.frameLocator('iframe').getByText('The water is high')).toBeVisible();
+
+  await page.getByRole('link', { name: 'All' }).click();
+  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
+  await expect(page).toHaveTitle('Artifacts');
+});
+
+test('holds an artifact in a sandbox, also when the header would be gone', async ({
+  page,
+  request,
+}) => {
+  await page.goto(`/a/${await add(request, PAGE)}`);
+  const frame = page.locator('iframe');
+
+  await expect(frame).toHaveAttribute('sandbox', SANDBOX);
+  await expect(frame).toHaveAttribute('allow', 'clipboard-write *; fullscreen *');
+});
+
+test('gives an artifact the whole window under the bar', async ({ page, request }) => {
+  await page.goto(`/a/${await add(request, PAGE)}`);
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+
+  expect(await page.locator('iframe').boundingBox()).toEqual({
+    x: 0,
+    y: 48,
+    width,
+    height: height - 48,
   });
 });
 
-test('shows an error when the API fails, and the data after a retry', async ({ page }) => {
-  let failing = true;
-  await page.route('**/api/hello', (route) =>
-    failing ? route.fulfill({ status: 500 }) : route.continue(),
-  );
+test('goes to the page of the app when an artifact is opened by itself', async ({
+  page,
+  request,
+}) => {
+  const id = await add(request, PAGE);
+  await page.goto(`/api/artifacts/${id}/page`);
 
+  await expect(page).toHaveURL(`/a/${id}`);
+  await expect(page.frameLocator('iframe').getByText('The water is high')).toBeVisible();
+});
+
+test('shows an error when the API fails, and the list after a retry', async ({ page }) => {
+  let failing = true;
+  await page.route('**/api/artifacts', (route) =>
+    failing ? route.fulfill({ status: 500 }) : route.fulfill({ json: PAGES.first }),
+  );
   await page.goto('/');
   await expect(page.getByRole('alert')).toContainText('The server did not answer');
 
   failing = false;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(running(page).getByText('Answering')).toBeVisible();
-  await expect(page.getByRole('alert')).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'What is running' })).toBeFocused();
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeFocused();
 });
 
-test('keeps the data when checking again fails', async ({ page }) => {
-  let failing = false;
-  await page.route('**/api/hello', (route) =>
-    failing ? route.fulfill({ status: 500 }) : route.continue(),
-  );
-  await page.goto('/');
-  await expect(running(page).getByText('Answering')).toBeVisible();
-
-  failing = true;
-  const again = page.getByRole('button', { name: 'Check again' });
-  // By keyboard: Safari does not move focus to a button that is clicked.
-  await again.focus();
-  await again.press('Enter');
-
-  await expect(page.getByRole('alert')).toContainText('did not answer this time');
-  await expect(running(page).locator('time')).toBeVisible();
-  await expect(again).toBeFocused();
-});
-
-test('tells when the answer breaks the contract, and asks once', async ({ page }) => {
-  let broken = false;
+test('tells when an answer breaks the contract, and asks once', async ({ page }) => {
   let asked = 0;
-  await page.route('**/api/hello', (route) => {
-    if (!broken) return route.continue();
+  await page.route('**/api/artifacts/*', (route) => {
     asked += 1;
     return route.fulfill({ json: { unexpected: true } });
   });
-  const logged = page.waitForEvent('console', (message) => message.text().includes('contract'));
   const reported = page.waitForRequest('**/api/page-errors');
-  // Not on the first load: a request that fails before React renders is asked
-  // again when the page appears, which would count as a second one.
+  await fillList(page);
   await page.goto('/');
-  await expect(running(page).getByText('Answering')).toBeVisible();
-
-  broken = true;
-  await page.getByRole('button', { name: 'Check again' }).click();
+  await page.getByRole('link', { name: 'Loan calculator' }).click();
 
   await expect(page.getByRole('alert')).toBeVisible();
-  await logged;
   await reported;
   expect(asked).toBe(1);
 });
@@ -153,15 +214,15 @@ test('tells when the page itself breaks, and shows it after a retry', async ({ p
 
   await page.evaluate(() => Object.assign(window, { mended: true }));
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(running(page).getByText('Answering')).toBeVisible();
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
 });
 
-test('asks for a page once the mouse is on its link, and not again after the click', async ({
+test('asks for the list once the mouse is on its link, and not again after the click', async ({
   page,
 }) => {
   let asked = 0;
   page.on('requestfinished', (request) => {
-    if (request.url().endsWith('/api/hello')) asked += 1;
+    if (request.url().endsWith('/api/artifacts')) asked += 1;
   });
   await page.goto('/nothing-here');
   const link = page.getByRole('link', { name: 'Back to the start' });
@@ -169,7 +230,7 @@ test('asks for a page once the mouse is on its link, and not again after the cli
   await expect.poll(() => asked).toBe(1);
 
   await link.click();
-  await expect(running(page).getByText('Answering')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
   await page.waitForTimeout(200);
   expect(asked).toBe(1);
 });
@@ -177,14 +238,15 @@ test('asks for a page once the mouse is on its link, and not again after the cli
 test('reloads once when a file from before a deploy is gone', async ({ page }) => {
   await page.goto('/');
   const missing = () => window.dispatchEvent(new Event('vite:preloadError'));
-
   await Promise.all([page.waitForEvent('load'), page.evaluate(missing)]);
-  await expect(running(page).getByText('Answering')).toBeVisible();
 
-  const reloads = countReloads(page);
+  let reloads = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) reloads += 1;
+  });
   await page.evaluate(missing);
   await page.waitForTimeout(500);
-  expect(reloads()).toBe(0);
+  expect(reloads).toBe(0);
 });
 
 test('has a look that everyone can read', async ({ page }) => {
@@ -194,16 +256,17 @@ test('has a look that everyone can read', async ({ page }) => {
 
 for (const state of states) {
   for (const colorScheme of ['light', 'dark'] as const) {
-    test(`has no accessibility errors ${state.name}, ${colorScheme}`, async ({ page }) => {
+    test(`has no accessibility errors in ${state.name}, ${colorScheme}`, async ({ page }) => {
       await page.emulateMedia({ colorScheme });
       await state.open(page);
 
-      const { violations } = await new AxeBuilder({ page }).analyze();
+      // What is in an artifact is not ours.
+      const { violations } = await new AxeBuilder({ page }).exclude('iframe').analyze();
       expect(violations).toEqual([]);
     });
   }
 
-  test(`does not scroll sideways ${state.name}`, async ({ page }) => {
+  test(`does not scroll sideways in ${state.name}`, async ({ page }) => {
     await state.open(page);
 
     const overflow = await page.evaluate(

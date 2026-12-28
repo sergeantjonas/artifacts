@@ -3,8 +3,10 @@ import { openDatabase } from '@vyoh/server/database';
 import { en } from 'zod/locales';
 import * as z from 'zod/mini';
 import pkg from '../../package.json' with { type: 'json' };
+import { artifactPage } from './artifact-page.ts';
+import { artifacts } from './artifacts.ts';
 import * as schema from './db/schema.ts';
-import { hello } from './hello.ts';
+import { guardOwnPages } from './policy.ts';
 
 // zod/mini has no texts of its own: without these, a refused request only
 // hears "Invalid input".
@@ -16,7 +18,9 @@ export function buildApp(options: AppOptions = {}): Server {
     toJsonSchema: (schema) => z.toJSONSchema(schema, { io: 'input' }),
     ...options,
   });
-  openDatabase(app, schema);
-  app.register(hello, { prefix: '/api' });
+  const db = openDatabase(app, schema);
+  guardOwnPages(app);
+  app.register(artifacts(db), { prefix: '/api' });
+  app.register(artifactPage(db), { prefix: '/api' });
   return app;
 }
