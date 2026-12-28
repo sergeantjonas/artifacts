@@ -3,9 +3,10 @@ import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { Refusal, type Server } from '@vyoh/server';
 import type { Database } from '@vyoh/server/database';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { artifactPathSchema } from '../contract/artifacts.ts';
 import * as schema from './db/schema.ts';
+import { newestOf } from './newest.ts';
 import { STAND_IN, withStandIn } from './page/in-front.ts';
 import { ARTIFACT_POLICY } from './policy.ts';
 
@@ -19,7 +20,7 @@ const VERSION = createHash('sha256')
   .digest('hex')
   .slice(0, 8);
 
-const table = schema.artifacts;
+const { artifacts, files } = schema;
 
 /** Gives out an artifact as the page that it is, to a frame of the app and to nobody else. */
 export const artifactPage = (db: Database<typeof schema>) => async (app: Server) => {
@@ -36,8 +37,12 @@ export const artifactPage = (db: Database<typeof schema>) => async (app: Server)
         return reply.header('cache-control', 'no-store').redirect(`/a/${params.id}`);
       }
 
-      const isIt = and(eq(table.id, params.id), isNull(table.removedAt));
-      const [found] = await db.select({ hash: table.hash }).from(table).where(isIt);
+      const newest = newestOf(db);
+      const [found] = await db
+        .select({ hash: newest.hash })
+        .from(artifacts)
+        .innerJoinLateral(newest, sql`true`)
+        .where(and(eq(artifacts.id, params.id), isNull(artifacts.removedAt)));
       if (!found) throw new Refusal(404, 'There is no such artifact.');
 
       const isPacked = /\bbr\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/.test(
@@ -52,9 +57,12 @@ export const artifactPage = (db: Database<typeof schema>) => async (app: Server)
       });
       if (hasTag(headers['if-none-match'], tag)) return reply.code(304).send();
 
-      const [row] = await db.select({ file: table.file }).from(table).where(isIt);
+      const [row] = await db
+        .select({ bytes: files.bytes })
+        .from(files)
+        .where(eq(files.hash, found.hash));
       if (!row) throw new Refusal(404, 'There is no such artifact.');
-      const page = withStandIn(row.file);
+      const page = withStandIn(row.bytes);
       reply.type('text/html; charset=utf-8');
       if (!isPacked) return reply.send(page);
       const packed = await compress(page, FAST);

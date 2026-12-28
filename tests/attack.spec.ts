@@ -36,7 +36,7 @@ const attacks: Attack[] = [
   {
     name: 'replaces the file of another artifact',
     script: `fetch('/api/artifacts/' + VICTIM + '/file', { method: 'PUT', credentials: 'include',
-      headers: { 'content-type': 'text/html' }, body: '<title>Taken over</title>' });`,
+      headers: { 'content-type': 'text/html' }, body: '<!doctype html><title>Taken over</title>' });`,
     succeeded: async ({ request, victim }) => {
       const { title } = await (await request.get(`/api/artifacts/${victim}`)).json();
       return title === 'Taken over';

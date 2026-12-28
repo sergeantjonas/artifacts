@@ -1,0 +1,1448 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dd5e236c-3031-42f1-a2ee-fc48375e906f",
+  "prevIds": [
+    "e197a0dd-0f2c-4860-ae48-16e51e35c7f4"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|tbl|public.connections",
+        "n|tbl|public.connections",
+        "e|tbl|public.connections",
+        "n|rel|public.connections",
+        "n|type|public.connections",
+        "n|rel|public.connections_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "files"
+      ],
+      "writes": [
+        "s|tbl|public.files",
+        "n|tbl|public.files",
+        "e|tbl|public.files",
+        "n|rel|public.files",
+        "n|type|public.files",
+        "n|rel|public.files_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "folders"
+      ],
+      "writes": [
+        "s|tbl|public.folders",
+        "n|tbl|public.folders",
+        "e|tbl|public.folders",
+        "n|rel|public.folders",
+        "n|type|public.folders",
+        "n|rel|public.folders_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "found_links"
+      ],
+      "writes": [
+        "s|tbl|public.found_links",
+        "n|tbl|public.found_links",
+        "e|tbl|public.found_links",
+        "n|rel|public.found_links",
+        "n|type|public.found_links",
+        "n|rel|public.found_links_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "keys"
+      ],
+      "writes": [
+        "s|tbl|public.keys",
+        "n|tbl|public.keys",
+        "e|tbl|public.keys",
+        "n|rel|public.keys",
+        "n|type|public.keys",
+        "n|rel|public.keys_pkey",
+        "n|rel|public.keys_hash_key"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "versions"
+      ],
+      "writes": [
+        "s|tbl|public.versions",
+        "n|tbl|public.versions",
+        "e|tbl|public.versions",
+        "n|rel|public.versions",
+        "n|type|public.versions",
+        "n|rel|public.versions_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "has_own_title"
+      ],
+      "writes": [
+        "s|col|public.artifacts.has_own_title",
+        "n|col|public.artifacts.has_own_title",
+        "e|col|public.artifacts.has_own_title"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "folder_id"
+      ],
+      "writes": [
+        "s|col|public.artifacts.folder_id",
+        "n|col|public.artifacts.folder_id",
+        "e|col|public.artifacts.folder_id"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "claude_id"
+      ],
+      "writes": [
+        "s|col|public.artifacts.claude_id",
+        "n|col|public.artifacts.claude_id",
+        "e|col|public.artifacts.claude_id"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "artifacts",
+        "changed_at"
+      ],
+      "writes": [
+        "s|col|public.artifacts.changed_at",
+        "n|col|public.artifacts.changed_at",
+        "e|col|public.artifacts.changed_at"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artifacts",
+        "artifacts_changed_at_id_index"
+      ],
+      "writes": [
+        "s|idx|public.artifacts_changed_at_id_index",
+        "n|idx|public.artifacts_changed_at_id_index",
+        "e|idx|public.artifacts_changed_at_id_index",
+        "n|rel|public.artifacts_changed_at_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.artifacts.changed_at",
+        "n|col|public.artifacts.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artifacts",
+        "artifacts_folder_id_changed_at_id_index"
+      ],
+      "writes": [
+        "s|idx|public.artifacts_folder_id_changed_at_id_index",
+        "n|idx|public.artifacts_folder_id_changed_at_id_index",
+        "e|idx|public.artifacts_folder_id_changed_at_id_index",
+        "n|rel|public.artifacts_folder_id_changed_at_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.artifacts.folder_id",
+        "n|col|public.artifacts.changed_at",
+        "n|col|public.artifacts.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artifacts",
+        "artifacts_claude_id"
+      ],
+      "writes": [
+        "s|idx|public.artifacts_claude_id",
+        "n|idx|public.artifacts_claude_id",
+        "e|idx|public.artifacts_claude_id",
+        "n|rel|public.artifacts_claude_id"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.artifacts.claude_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "connections",
+        "connections_b_id_index"
+      ],
+      "writes": [
+        "s|idx|public.connections_b_id_index",
+        "n|idx|public.connections_b_id_index",
+        "e|idx|public.connections_b_id_index",
+        "n|rel|public.connections_b_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|col|public.connections.b_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "folders",
+        "folders_name"
+      ],
+      "writes": [
+        "s|idx|public.folders_name",
+        "n|idx|public.folders_name",
+        "e|idx|public.folders_name",
+        "n|rel|public.folders_name"
+      ],
+      "reads": [
+        "n|tbl|public.folders",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "found_links",
+        "found_links_target_index"
+      ],
+      "writes": [
+        "s|idx|public.found_links_target_index",
+        "n|idx|public.found_links_target_index",
+        "e|idx|public.found_links_target_index",
+        "n|rel|public.found_links_target_index"
+      ],
+      "reads": [
+        "n|tbl|public.found_links",
+        "n|sch|public",
+        "n|col|public.found_links.target"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "versions",
+        "versions_file_hash_index"
+      ],
+      "writes": [
+        "s|idx|public.versions_file_hash_index",
+        "n|idx|public.versions_file_hash_index",
+        "e|idx|public.versions_file_hash_index",
+        "n|rel|public.versions_file_hash_index"
+      ],
+      "reads": [
+        "n|tbl|public.versions",
+        "n|sch|public",
+        "n|col|public.versions.file_hash"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "artifacts"
+      ],
+      "writes": [
+        "s|fk|public.artifacts.artifacts_folder_id_folders_id_fkey",
+        "n|fk|public.artifacts.artifacts_folder_id_folders_id_fkey",
+        "e|fk|public.artifacts.artifacts_folder_id_folders_id_fkey",
+        "n|con|public.artifacts.artifacts_folder_id_folders_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|tbl|public.folders",
+        "n|sch|public",
+        "n|col|public.artifacts.folder_id",
+        "n|col|public.folders.id",
+        "e|uniqueness|public.folders.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_a_id_artifacts_id_fkey",
+        "n|fk|public.connections.connections_a_id_artifacts_id_fkey",
+        "e|fk|public.connections.connections_a_id_artifacts_id_fkey",
+        "n|con|public.connections.connections_a_id_artifacts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.connections.a_id",
+        "n|col|public.artifacts.id",
+        "e|uniqueness|public.artifacts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "connections"
+      ],
+      "writes": [
+        "s|fk|public.connections.connections_b_id_artifacts_id_fkey",
+        "n|fk|public.connections.connections_b_id_artifacts_id_fkey",
+        "e|fk|public.connections.connections_b_id_artifacts_id_fkey",
+        "n|con|public.connections.connections_b_id_artifacts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.connections",
+        "n|sch|public",
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.connections.b_id",
+        "n|col|public.artifacts.id",
+        "e|uniqueness|public.artifacts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "found_links"
+      ],
+      "writes": [
+        "s|fk|public.found_links.found_links_from_id_artifacts_id_fkey",
+        "n|fk|public.found_links.found_links_from_id_artifacts_id_fkey",
+        "e|fk|public.found_links.found_links_from_id_artifacts_id_fkey",
+        "n|con|public.found_links.found_links_from_id_artifacts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.found_links",
+        "n|sch|public",
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.found_links.from_id",
+        "n|col|public.artifacts.id",
+        "e|uniqueness|public.artifacts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "versions"
+      ],
+      "writes": [
+        "s|fk|public.versions.versions_artifact_id_artifacts_id_fkey",
+        "n|fk|public.versions.versions_artifact_id_artifacts_id_fkey",
+        "e|fk|public.versions.versions_artifact_id_artifacts_id_fkey",
+        "n|con|public.versions.versions_artifact_id_artifacts_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.versions",
+        "n|sch|public",
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.versions.artifact_id",
+        "n|col|public.artifacts.id",
+        "e|uniqueness|public.artifacts.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "versions"
+      ],
+      "writes": [
+        "s|fk|public.versions.versions_file_hash_files_hash_fkey",
+        "n|fk|public.versions.versions_file_hash_files_hash_fkey",
+        "e|fk|public.versions.versions_file_hash_files_hash_fkey",
+        "n|con|public.versions.versions_file_hash_files_hash_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.versions",
+        "n|sch|public",
+        "n|tbl|public.files",
+        "n|sch|public",
+        "n|col|public.versions.file_hash",
+        "n|col|public.files.hash",
+        "e|uniqueness|public.files.hash"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "versions"
+      ],
+      "writes": [
+        "s|fk|public.versions.versions_key_id_keys_id_fkey",
+        "n|fk|public.versions.versions_key_id_keys_id_fkey",
+        "e|fk|public.versions.versions_key_id_keys_id_fkey",
+        "n|con|public.versions.versions_key_id_keys_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.versions",
+        "n|sch|public",
+        "n|tbl|public.keys",
+        "n|sch|public",
+        "n|col|public.versions.key_id",
+        "n|col|public.keys.id",
+        "e|uniqueness|public.keys.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "connections",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "files",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "folders",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "found_links",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "keys",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "versions",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "has_own_title",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "folder_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "claude_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "changed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "a_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "b_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "files",
+        "name": "hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "files",
+        "name": "bytes",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "files",
+        "name": "size",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "folders",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "folders",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "folders",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "folders",
+        "name": "removed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "found_links",
+        "name": "from_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "found_links",
+        "name": "target",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "last_used_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "ended_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "artifact_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "number",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "file_hash",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "key_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "origin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "note",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "artifacts_changed_at_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "changed_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"removed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "artifacts_folder_id_changed_at_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "folder_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "changed_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"removed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "artifacts_claude_id",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "claude_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"removed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_b_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "b_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "folders",
+        "name": "folders_name",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lower(\"name\")",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"removed_at\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "found_links",
+        "name": "found_links_target_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "target",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "versions_file_hash_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "file_hash",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "artifacts_folder_id_folders_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "folder_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "folders",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_a_id_artifacts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "a_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "artifacts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_b_id_artifacts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "b_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "artifacts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "found_links",
+        "name": "found_links_from_id_artifacts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "from_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "artifacts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "versions_artifact_id_artifacts_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "artifact_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "artifacts",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "versions_file_hash_files_hash_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "file_hash"
+        ],
+        "schemaTo": "public",
+        "tableTo": "files",
+        "columnsTo": [
+          "hash"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "versions_key_id_keys_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "key_id"
+        ],
+        "schemaTo": "public",
+        "tableTo": "keys",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_pkey",
+        "columns": [
+          "a_id",
+          "b_id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "found_links",
+        "name": "found_links_pkey",
+        "columns": [
+          "from_id",
+          "target"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "versions",
+        "name": "versions_pkey",
+        "columns": [
+          "artifact_id",
+          "number"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "files",
+        "name": "files_pkey",
+        "columns": [
+          "hash"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "folders",
+        "name": "folders_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "keys_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "keys",
+        "name": "keys_hash_key",
+        "nameExplicit": false,
+        "columns": [
+          "hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "connections",
+        "name": "connections_order",
+        "value": "\"a_id\" < \"b_id\"",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

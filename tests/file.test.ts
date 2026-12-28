@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { refuseOther } from '../src/server/page/check.ts';
 import { STAND_IN, withStandIn } from '../src/server/page/in-front.ts';
 import { titleOf } from '../src/server/page/title.ts';
 
@@ -23,4 +24,23 @@ test.each([
   ['', 'no page at all'],
 ])('the stand-in for storage goes between %j and %j', (before, after) => {
   expect(withStandIn(Buffer.from(before + after)).toString()).toBe(before + STAND_IN + after);
+});
+
+test.each([
+  '<!doctype html><title>x</title>',
+  '\ufeff<!-- saved --> <!-- twice -->\n<!DOCTYPE HTML>\n<html>',
+  '<html lang="en">',
+])('%j is a page', (page) => {
+  expect(() => refuseOther(Buffer.from(page))).not.toThrow();
+});
+
+test.each([
+  ['', 'empty'],
+  [Buffer.from('89504e470d0a1a0a', 'hex'), 'not text in UTF-8'],
+  [Buffer.from('\ufeff<!doctype html>', 'utf16le'), 'not text in UTF-8'],
+  ["import React from 'react';", 'not an HTML page'],
+  ['<div>a piece of a page</div>', 'not an HTML page'],
+  ['<!---->'.repeat(9000), 'not an HTML page'],
+])('%j is no page', (file, reason) => {
+  expect(() => refuseOther(Buffer.from(file))).toThrow(reason);
 });

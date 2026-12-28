@@ -3,13 +3,16 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { artifactSchema, artifactsSchema, MOST_BYTES } from '../src/contract/artifacts.ts';
 import { buildApp } from '../src/server/app.ts';
-import { artifacts } from '../src/server/db/schema.ts';
+import { artifacts, files, versions } from '../src/server/db/schema.ts';
 
 // Every test file has a database of its own, with all migrations and no data.
 const db = drizzle(process.env.DATABASE_URL ?? '');
 const app = buildApp({ logger: false });
 afterAll(() => Promise.all([app.close(), db.$client.end()]));
-beforeEach(() => db.delete(artifacts));
+beforeEach(async () => {
+  await db.delete(artifacts);
+  await db.delete(files);
+});
 
 const PAGE = '<!doctype html><title>Tides &amp; sliders</title><h1>Tides</h1>';
 const newId = () => crypto.randomUUID();
@@ -36,7 +39,7 @@ test('a file that is sent makes an artifact, with the title that is in it', asyn
   expect((await get(`/api/artifacts/${id}`)).json()).toEqual(made);
 });
 
-test('a file for an id that is there replaces the one before, and keeps its place', async () => {
+test('a file for an id that is there shows from then on, in the same place', async () => {
   const id = newId();
   const first = (await put(id, PAGE)).json();
   const second = (await put(id, '<!doctype html><title>Ebb</title>')).json();
@@ -56,6 +59,10 @@ test('the list comes page by page, with the newest first', async () => {
     createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
   }));
   await db.insert(artifacts).values(all);
+  await db.insert(files).values({ hash: 'a', bytes: Buffer.from(PAGE), size: PAGE.length });
+  await db
+    .insert(versions)
+    .values(all.map(({ id }) => ({ artifactId: id, number: 1, fileHash: 'a' })));
 
   const first = await list();
   const second = await list(`?after=${encodeURIComponent(first.next ?? '')}`);
@@ -77,15 +84,19 @@ test('a removed artifact is in no list and no route, and takes no file', async (
   expect((await put(id, PAGE)).statusCode).toBe(409);
 });
 
-test('refuses a file that is too large, empty, or of another type', async () => {
+test('refuses a file that is too large, of another type, or no page', async () => {
   const id = newId();
 
-  expect((await put(id, Buffer.alloc(MOST_BYTES + 1, 'x'))).statusCode).toBe(413);
-  expect((await put(id, '')).statusCode).toBe(400);
+  expect((await put(id, PAGE.padEnd(MOST_BYTES + 1))).statusCode).toBe(413);
+  const drawing = await put(id, '<svg><title>A drawing</title></svg>');
+  expect(drawing.statusCode).toBe(400);
+  expect(drawing.json().issues).toEqual([
+    { in: 'body', path: ['file'], message: expect.stringContaining('not an HTML page') },
+  ]);
   expect((await put(id, PAGE, { 'content-type': 'image/png' })).statusCode).toBe(415);
   expect((await put(id, '{}', { 'content-type': 'application/json' })).statusCode).toBe(415);
   expect((await list()).items).toEqual([]);
-  expect((await put(id, Buffer.alloc(MOST_BYTES, 'x'))).statusCode).toBe(200);
+  expect((await put(id, PAGE.padEnd(MOST_BYTES))).statusCode).toBe(200);
 });
 
 test('refuses a file that the page of another site sends, or an artifact in its sandbox', async () => {
