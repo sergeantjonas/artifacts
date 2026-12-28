@@ -1,3 +1,6 @@
+-- The same turn as `takeTurn()`, so no file that comes in now takes the number of one below.
+SELECT pg_advisory_xact_lock(1);
+--> statement-breakpoint
 -- The app no longer names these three columns, and a later migration drops them.
 ALTER TABLE "artifacts" ALTER COLUMN "file" DROP NOT NULL, ALTER COLUMN "size" DROP NOT NULL, ALTER COLUMN "hash" DROP NOT NULL;
 --> statement-breakpoint
@@ -25,7 +28,7 @@ UPDATE "artifacts" SET "changed_at" = now() FROM "late" WHERE "artifacts"."id" =
 -- app, which then also works once the columns are gone.
 CREATE FUNCTION "empty_old_file"() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-	UPDATE "artifacts" SET "file" = NULL, "size" = NULL, "hash" = NULL WHERE "id" = NEW."artifact_id";
+	UPDATE "artifacts" SET "file" = NULL, "size" = NULL, "hash" = NULL WHERE "id" = NEW."artifact_id" AND "hash" IS NOT NULL;
 	RETURN NULL;
 END $$;
 --> statement-breakpoint

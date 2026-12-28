@@ -13,8 +13,9 @@ What is unusual here. The README has the commands and the layout.
   versions or files calls `takeTurn()` first, at the start of its transaction.
 - **A query on `files` names its columns,** because `bytes` is up to 5 MB.
 - **The database still has `file`, `size` and `hash` in `artifacts`,** and `schema.ts` does
-  not name them. So the next `pnpm db:generate` drops them. That migration also has to drop
-  the trigger `empty_old_file`, or no version can come in any more.
+  not name them. Leave them out of a query by hand too: `file` is up to 5 MB. The next
+  `pnpm db:generate` drops them. That migration also has to drop the trigger
+  `empty_old_file`, or no version can come in any more.
 - **No real artifact goes in the repo,** also not as an example in a test.
 - **Node comes from pnpm.** `package.json` pins it and pnpm downloads it. Run
   everything through `pnpm`: a bare `node` is the machine's own, which may be
