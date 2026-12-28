@@ -53,9 +53,6 @@ test('the list comes page by page, with the newest first', async () => {
   const all = Array.from({ length: 51 }, (_, i) => ({
     id: newId(),
     title: `Artifact ${i}`,
-    file: Buffer.from(PAGE),
-    size: PAGE.length,
-    hash: 'a',
     createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
   }));
   await db.insert(artifacts).values(all);

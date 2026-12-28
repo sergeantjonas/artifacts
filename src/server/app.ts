@@ -5,7 +5,6 @@ import * as z from 'zod/mini';
 import pkg from '../../package.json' with { type: 'json' };
 import { artifactPage } from './artifact-page.ts';
 import { artifacts } from './artifacts.ts';
-import { catchUpFirst } from './catch-up.ts';
 import * as schema from './db/schema.ts';
 import { guardOwnPages } from './policy.ts';
 
@@ -21,13 +20,7 @@ export function buildApp(options: AppOptions = {}): Server {
   });
   const db = openDatabase(app, schema);
   guardOwnPages(app);
-  app.register(
-    async (api) => {
-      catchUpFirst(api, db);
-      api.register(artifacts(db));
-      api.register(artifactPage(db));
-    },
-    { prefix: '/api' },
-  );
+  app.register(artifacts(db), { prefix: '/api' });
+  app.register(artifactPage(db), { prefix: '/api' });
   return app;
 }
