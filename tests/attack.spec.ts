@@ -114,6 +114,18 @@ const attacks: Attack[] = [
     },
   },
   {
+    name: 'removes a version of another artifact for good',
+    // Its first file is that of every victim here, and what another one shows stays.
+    before: async ({ request, victim }) => {
+      for (const title of [victim, 'Newest']) {
+        await add(request, `<!doctype html><title>${title}</title>`, victim);
+      }
+    },
+    script: `fetch('/api/artifacts/' + VICTIM + '/versions/2', { method: 'DELETE', credentials: 'include' });`,
+    succeeded: async ({ request, victim }) =>
+      (await request.get(`/api/artifacts/${victim}/versions/2`)).status() === 404,
+  },
+  {
     // The browser does not ask the server first for this one, so it gets furthest.
     name: 'sends a POST without a body',
     script: `fetch('/api/attacked', { method: 'POST', mode: 'no-cors', credentials: 'include' });`,

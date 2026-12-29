@@ -34,8 +34,9 @@ written as in an address (`%20` for a space), and `artifact-folder` with the id 
   `<html>`. A comment may stand before that, in the first 64 kB. An artifact of more files
   does not work.
 - **The newest version shows,** and the older ones stay. "Version 3" above an artifact lists
-  them. Going back to one adds it again as the newest. The same file twice in a row gives no
-  new version.
+  them, and takes a new one. Going back to one adds it again as the newest. The same file
+  twice in a row gives no new version. An old version can go for good, with all others that
+  have the same content, also in another artifact.
 - **All files together are 100 MB at most,** with older versions and removed artifacts. A
   content that is there more than once counts once.
 - **Scripts, styles and fonts** load from the hosts that claude.ai allows its artifacts.

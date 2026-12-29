@@ -12,9 +12,11 @@ import {
   removeFolderSchema,
   removeSchema,
 } from '../contract/removed.ts';
+import { versionPathSchema } from '../contract/versions.ts';
 import * as schema from './db/schema.ts';
+import { showing } from './newest.ts';
 import { refuseTaken } from './taken.ts';
-import { takeTurn } from './turn.ts';
+import { type Transaction, takeTurn } from './turn.ts';
 
 const { artifacts, files, folders, versions } = schema;
 
@@ -143,26 +145,51 @@ export const removing = (db: Database<typeof schema>) => async (app: Server) => 
             ? new Refusal(409, 'This artifact was taken back, so it stays.')
             : new Refusal(404, 'This artifact is gone already.');
         }
-        const isUsed = tx
+        return { freed: await removeUnused(tx, held) };
+      }),
+  );
+
+  // For good too, with every version that has the same file, in any artifact. Otherwise it
+  // would give no room. What shows stays, so an artifact always has a version.
+  app.delete(
+    '/artifacts/:id/versions/:number',
+    { schema: { params: versionPathSchema, response: { 200: freedSchema } } },
+    ({ params: { id, number } }) =>
+      db.transaction(async (tx) => {
+        await takeTurn(tx);
+        const [found] = await tx
           .select({ hash: versions.fileHash })
           .from(versions)
-          .where(eq(versions.fileHash, files.hash));
-        const freed = await tx
-          .delete(files)
+          .innerJoin(artifacts, eq(artifacts.id, versions.artifactId))
           .where(
-            and(
-              inArray(
-                files.hash,
-                held.map(({ hash }) => hash),
-              ),
-              notExists(isUsed),
-            ),
-          )
-          .returning({ size: files.size });
-        return { freed: freed.reduce((sum, { size }) => sum + size, 0) };
+            and(eq(artifacts.id, id), eq(versions.number, number), isNull(artifacts.removedAt)),
+          );
+        if (!found) throw new Refusal(404, 'This version is not there any more.');
+        const [shown] = await showing(tx, found.hash).limit(1);
+        if (shown)
+          throw new Refusal(
+            409,
+            'An artifact shows this page now, or one that was removed, so it stays.',
+          );
+        await tx.delete(versions).where(eq(versions.fileHash, found.hash));
+        return { freed: await removeUnused(tx, [found]) };
       }),
   );
 };
+
+/** Removes the files among these that no version has any more, and answers how large they were. */
+async function removeUnused(tx: Transaction, held: readonly { hash: string }[]): Promise<number> {
+  const isUsed = tx
+    .select({ hash: versions.fileHash })
+    .from(versions)
+    .where(eq(versions.fileHash, files.hash));
+  const hashes = held.map(({ hash }) => hash);
+  const freed = await tx
+    .delete(files)
+    .where(and(inArray(files.hash, hashes), notExists(isUsed)))
+    .returning({ size: files.size });
+  return freed.reduce((sum, { size }) => sum + size, 0);
+}
 
 /** Every row here has a moment, which the type of the column does not know. */
 const withMoment = <Row extends { removedAt: Date | null }>({ removedAt, ...row }: Row) => ({

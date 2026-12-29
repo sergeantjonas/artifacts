@@ -15,8 +15,9 @@ What is unusual here. The README has the commands and the layout.
   as its title. The title and the folder that go along with a file are headers.
 - **The page makes the id of a new thing,** once per form. So what is sent again after a lost
   answer is there once, and every `PUT` has to be harmless to send twice.
-- **What is removed keeps its row,** with a moment in `removed_at`. `DELETE /api/removed/:id`
-  is the only thing that removes for good, with the files that no version shows any more.
+- **What is removed keeps its row,** with a moment in `removed_at`. Only the two `DELETE`s in
+  `src/server/removing.ts` remove for good: an artifact that was removed before, and an old
+  version with all others that have the same file. The files that no version has go along.
 - **A new route that changes something is a `PUT`, `PATCH` or `DELETE`.** A browser asks
   first before it sends one from another site. It sends a `POST` right away when that has no
   body, or one of plain text.
