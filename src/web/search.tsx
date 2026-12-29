@@ -27,21 +27,26 @@ export function Search({ q = '', label }: { q?: string | undefined; label: strin
     if (input.current) input.current.value = q;
   }, [q]);
 
+  const send = () => {
+    clearTimeout(waiting.current);
+    waiting.current = undefined;
+    // A browser can say that a field lost the focus while it goes with its page.
+    if (!input.current) return;
+    const words = input.current.value.trim();
+    if (words === sent.current.at(-1)) return;
+    sent.current.push(words);
+    void navigate({
+      to: '/',
+      search: (now) => ({ ...now, q: words || undefined }),
+      // One step back leaves the search, and not one letter of it.
+      replace: hasStep.current,
+      resetScroll: false,
+    });
+    hasStep.current = true;
+  };
   const look = () => {
     clearTimeout(waiting.current);
-    waiting.current = setTimeout(() => {
-      const words = input.current?.value.trim() ?? '';
-      if (words === sent.current.at(-1)) return;
-      sent.current.push(words);
-      void navigate({
-        to: '/',
-        search: (now) => ({ ...now, q: words || undefined }),
-        // One step back leaves the search, and not one letter of it.
-        replace: hasStep.current,
-        resetScroll: false,
-      });
-      hasStep.current = true;
-    }, PAUSE);
+    waiting.current = setTimeout(send, PAUSE);
   };
 
   return (
@@ -53,6 +58,10 @@ export function Search({ q = '', label }: { q?: string | undefined; label: strin
       maxLength={200}
       defaultValue={q}
       onChange={look}
+      // What someone does next, such as changing a row, has to know what is looked for.
+      onBlur={() => {
+        if (waiting.current !== undefined) send();
+      }}
       className="ui-input min-w-0 flex-1 text-ellipsis"
     />
   );

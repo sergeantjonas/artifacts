@@ -229,6 +229,19 @@ test('clears a search in one step of the history', async ({ page }) => {
   await expect(page).toHaveURL('/nothing-here');
 });
 
+test('looks at once when someone leaves the field', async ({ page }) => {
+  await fillList(page);
+  await page.clock.install({ time: new Date('2026-12-28T12:00:00Z') });
+  await page.goto('/');
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
+  await page.clock.pauseAt(new Date('2026-12-28T13:00:00Z'));
+  const search = page.getByRole('searchbox');
+  await search.fill('loan');
+  await expect(page).toHaveURL('/');
+  await search.blur();
+  await expect(page).toHaveURL('/?q=loan');
+});
+
 test('asks for the folders again when they did not come', async ({ page }) => {
   await fillList(page);
   let failing = true;
