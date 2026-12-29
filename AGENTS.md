@@ -55,13 +55,17 @@ What is unusual here. The README has the commands and the layout.
   its field.
 - **Errors in the page end in the log of the server,** as `an error in the page`. An
   error that your own code catches is only there when it calls `report()`.
+- **A form is `useForm(schema, …)` from `@vyoh/ui/form`,** with the schema of the contract
+  and the `mutateAsync` of a mutation. The browser asks before a tab with something that is
+  not sent closes. Inside the app the page has to ask itself: the README of `@vyoh/ui` has
+  the code, under "A form".
 - **The look is `src/web/look.css`, for the reasons in `docs/look.md`.** When the
   answers there are still empty, ask the owner for them before the first screen.
   Colours, fonts and corners come from the look, with classes such as `bg-card` and
   `text-muted-foreground`: write none of your own in a component. Each colour has
   both of its values in `light-dark()`.
-- **Buttons, rows that open and the switch for light and dark come from `@vyoh/ui`,**
-  and so do the classes for a field. Its README has the list. For another look, set a
+- **Buttons, fields, dialogs, messages, rows that open and the switch for light and dark
+  come from `@vyoh/ui`.** Its README has the list. For another look, set a
   token in `look.css` first, and otherwise write a rule on the class of the part in
   `styles.css`. Make a part of your own only when neither is enough. A component that
   is copied from shadcn takes on the look by itself.

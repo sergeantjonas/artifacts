@@ -8,8 +8,6 @@ if (!baseURL) {
 export default defineConfig({
   testDir: 'tests',
   testMatch: '*.spec.ts',
-  // `pnpm verify` installs the browsers of the first two projects only.
-  globalSetup: './tests/install-firefox.ts',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: 'list',
