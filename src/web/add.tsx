@@ -1,5 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { ask } from '@vyoh/server/page';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ask, Refused, Unreachable } from '@vyoh/server/page';
 import { from } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
 import { Dialog } from '@vyoh/ui/dialog';
@@ -16,7 +16,7 @@ import {
   NO_FOLDER,
 } from '../contract/artifacts.ts';
 import { type Folder, folderNameSchema, folderSchema } from '../contract/folders.ts';
-import { START, titleOf, titleSchema, UNTITLED, whatIsWrong } from '../contract/page.ts';
+import { titleOf, titleSchema, UNTITLED, whatIsWrong } from '../contract/page.ts';
 import { FolderField, NEW_FOLDER } from './folder-field.tsx';
 import { FORM_TEXTS } from './form-texts.ts';
 import { dayChanged, fileSize, megabytes } from './format.ts';
@@ -25,9 +25,31 @@ import { Leave } from './leave.tsx';
 /** How long nobody types before the server is asked for the same title, in milliseconds. */
 const PAUSE = 300;
 
-async function problemOf(file: File): Promise<string | undefined> {
-  if (file.size > MOST_BYTES) return `This file is larger than ${megabytes(MOST_BYTES)} MB.`;
-  return whatIsWrong(new Uint8Array(await file.arrayBuffer()));
+type Read = { bytes: Uint8Array<ArrayBuffer>; problem?: string | undefined };
+
+const reads = new WeakMap<File, Promise<Read>>();
+
+/** Reads a file once. So what is sent is what was checked, also when it changes on the disk. */
+function read(file: File): Promise<Read> {
+  const before = reads.get(file);
+  if (before) return before;
+  const now = readNow(file);
+  reads.set(file, now);
+  return now;
+}
+
+async function readNow(file: File): Promise<Read> {
+  const bytes = new Uint8Array();
+  if (file.size > MOST_BYTES) {
+    return { bytes, problem: `This file is larger than ${megabytes(MOST_BYTES)} MB.` };
+  }
+  try {
+    const all = new Uint8Array(await file.arrayBuffer());
+    return { bytes: all, problem: whatIsWrong(all) };
+  } catch {
+    // A folder is like that, and a file that was saved again after it was chosen.
+    return { bytes, problem: 'This cannot be read. Choose the file again.' };
+  }
 }
 
 /** The browser says nothing about what a script fills in, and the form has to know. */
@@ -35,9 +57,19 @@ function sayChanged(input: HTMLInputElement): void {
   for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
 }
 
+/** As `ask()`. What was cancelled can have arrived all the same, and nobody has to repair it. */
+const send: typeof ask = async (address, schema, options) => {
+  try {
+    return await ask(address, schema, options);
+  } catch (error) {
+    if (options?.signal?.aborted) throw new Unreachable('It was cancelled.');
+    throw error;
+  }
+};
+
 const addSchema = z.object({
   file: z.file({ error: 'Choose a file.' }).check(async ({ value, issues }) => {
-    const message = await problemOf(value as File);
+    const { problem: message } = await read(value as File);
     if (message) issues.push({ code: 'custom', message, input: value });
   }),
   title: titleSchema,
@@ -54,7 +86,8 @@ const sameTitle = (title: string) => ({
 type Props = {
   /** What was dropped on the page. Another one takes its place. */
   dropped: File | undefined;
-  folders: readonly Folder[];
+  /** Left out while they are still to come. */
+  folders: readonly Folder[] | undefined;
   /** The one that is open. */
   folder: string | undefined;
   onClose: () => void;
@@ -84,25 +117,32 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
   // Its own one is there already when only the answer got lost.
   const same = found.data?.items.find(({ id }) => id !== ids.artifact);
 
+  const queries = useQueryClient();
   const add = useMutation({
+    onError(error) {
+      // Such as a folder that another tab made or removed.
+      if (error instanceof Refused) void queries.invalidateQueries();
+    },
     mutationFn: async (sent: z.infer<typeof addSchema>) => {
       const { signal } = stop;
       const headers: Record<string, string> = {};
-      if (sent.title !== ownTitle.current) {
-        headers['artifact-title'] = encodeURIComponent(sent.title.toWellFormed());
-      }
+      // For a new version the title was only typed to find the artifact, which keeps its own.
       if (!target) {
+        if (sent.title !== ownTitle.current) {
+          headers['artifact-title'] = encodeURIComponent(sent.title.toWellFormed());
+        }
         const isNew = sent.folder === NEW_FOLDER;
         headers['artifact-folder'] = isNew ? ids.folder : sent.folder;
+        // It stays when the file is refused after it. The list shows it, also when it is empty.
         if (isNew) {
           const body = { name: sent.name };
-          await ask(`/api/folders/${ids.folder}`, folderSchema, { method: 'PUT', body, signal });
+          await send(`/api/folders/${ids.folder}`, folderSchema, { method: 'PUT', body, signal });
         }
       }
       const address = `/api/artifacts/${target?.id ?? ids.artifact}/file` as const;
       // Some systems give the file another type, or none.
-      const body = new Blob([sent.file], { type: 'text/html' });
-      return ask(address, artifactSchema, { method: 'PUT', headers, body, signal });
+      const body = new Blob([(await read(sent.file)).bytes], { type: 'text/html' });
+      return send(address, artifactSchema, { method: 'PUT', headers, body, signal });
     },
     meta: { changes: ['/api/artifacts', '/api/overview'] },
   });
@@ -118,13 +158,15 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
     },
   });
 
-  const take = async (next: File) => {
+  const take = async (next: File | undefined) => {
     setFile(next);
-    const [wrong, start] = await Promise.all([problemOf(next), next.slice(0, START).arrayBuffer()]);
+    setProblem(undefined);
+    if (!next) return;
+    const { bytes, problem: wrong } = await read(next);
     // Another one can have come meanwhile.
     if (fileInput.current?.files?.[0] !== next) return;
     setProblem(wrong);
-    ownTitle.current = wrong ? '' : titleOf(new Uint8Array(start));
+    ownTitle.current = wrong ? '' : titleOf(bytes);
     if (wrong || isTyped.current || !titleInput.current) return;
     titleInput.current.value = ownTitle.current;
     sayChanged(titleInput.current);
@@ -132,6 +174,10 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
 
   const takeDropped = useEffectEvent((next: File) => {
     if (!fileInput.current) return;
+    if (form.isSending) {
+      tell('Drop it again once the first one is there.');
+      return;
+    }
     const files = new DataTransfer();
     files.items.add(next);
     fileInput.current.files = files.files;
@@ -148,7 +194,12 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
     stop.abort();
     onClose();
   };
-  const close = () => (isTyped.current ? setAsking(true) : leave());
+  const close = () => {
+    const name = fileInput.current?.form?.elements.namedItem('name');
+    const hasName = name instanceof HTMLInputElement && name.value !== '';
+    if (isTyped.current || hasName) setAsking(true);
+    else leave();
+  };
 
   return (
     <>
@@ -167,6 +218,7 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
             ref={fileInput}
             file={file}
             error={form.field('file').error ?? problem}
+            isBusy={form.isSending}
             onChange={(next) => void take(next)}
           />
           <Field
@@ -174,6 +226,7 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
             hint="From the page itself, until you change it."
             autoComplete="off"
             hidden={Boolean(target)}
+            readOnly={form.isSending}
             ref={titleInput}
             onInput={({ currentTarget: { value } }) => {
               isTyped.current = value.trim() !== ownTitle.current;
@@ -184,8 +237,9 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
           />
           <FolderField
             folders={folders}
-            defaultValue={folder ?? NO_FOLDER}
+            start={folder ?? NO_FOLDER}
             hidden={Boolean(target)}
+            isBusy={form.isSending}
             field={form.field('folder')}
             name={form.field('name')}
           />
@@ -230,11 +284,13 @@ type FileFieldProps = {
   ref: React.Ref<HTMLInputElement>;
   file: File | undefined;
   error: string | undefined;
-  onChange: (file: File) => void;
+  /** What someone chooses while the first one is sent would get lost. */
+  isBusy: boolean;
+  onChange: (file: File | undefined) => void;
 };
 
 /** The browser's own field, out of sight, because it cannot show the size or a longer name. */
-function FileField({ ref, file, error, onChange }: FileFieldProps) {
+function FileField({ ref, file, error, isBusy, onChange }: FileFieldProps) {
   const id = useId();
   return (
     <div className="ui-field">
@@ -248,7 +304,8 @@ function FileField({ ref, file, error, onChange }: FileFieldProps) {
           className="ui-only-read"
           aria-describedby={`${id}-file ${id}-error`}
           aria-invalid={error ? true : undefined}
-          onChange={({ currentTarget: { files } }) => files?.[0] && onChange(files[0])}
+          onClick={(event) => isBusy && event.preventDefault()}
+          onChange={({ currentTarget: { files } }) => onChange(files?.[0])}
         />
         <span id={`${id}-file`} className="min-w-0 flex-1">
           <span className="block truncate font-medium">{file?.name ?? 'No file yet'}</span>

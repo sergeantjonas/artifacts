@@ -4,6 +4,7 @@ import { Button } from '@vyoh/ui/button';
 import { Dialog } from '@vyoh/ui/dialog';
 import { Field } from '@vyoh/ui/field';
 import { useForm } from '@vyoh/ui/form';
+import { Messages } from '@vyoh/ui/message';
 import { useState } from 'react';
 import type * as z from 'zod/mini';
 import { type Folder, folderNameSchema, folderSchema } from '../contract/folders.ts';
@@ -42,6 +43,7 @@ export function NewFolder({ onClose, onDone }: Props) {
           </Button>
         </div>
       </form>
+      <Messages close="Close" />
     </Dialog>
   );
 }

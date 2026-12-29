@@ -78,7 +78,9 @@ export async function refuseGone(tx: Transaction, folderId: string): Promise<voi
   const [folder] = await tx
     .select({ id: folders.id })
     .from(folders)
-    .where(and(eq(folders.id, folderId), isNull(folders.removedAt)));
+    .where(and(eq(folders.id, folderId), isNull(folders.removedAt)))
+    // It waits for a removal that is under way, and then sees it.
+    .for('share');
   if (folder) return;
   const message = 'This folder is not there any more. Choose another one.';
   throw new Refusal(409, message, [{ in: 'body', path: ['folder'], message }]);

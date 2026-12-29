@@ -60,16 +60,17 @@ const withTitle = (title: string | undefined) =>
 /** A header holds no `é`, so it comes encoded. */
 function readTitle(sent: string | undefined): string | undefined {
   if (sent === undefined) return undefined;
-  let text = '';
+  const refuse = (message: string) =>
+    new Refusal(400, message, [{ in: 'body', path: ['title'], message }]);
+  let text: string;
   try {
     text = decodeURIComponent(sent);
   } catch {
-    // As an empty one, which is refused below.
+    throw refuse('Write the title as in an address: %20 for a space, and %25 for a %.');
   }
   const read = titleSchema.safeParse(text);
   if (read.success) return read.data;
-  const message = read.error.issues[0]?.message ?? 'Give it another title.';
-  throw new Refusal(400, message, [{ in: 'body', path: ['title'], message }]);
+  throw refuse(read.error.issues[0]?.message ?? 'Give it another title.');
 }
 
 export const artifacts = (db: Database<typeof schema>) => async (app: Server) => {

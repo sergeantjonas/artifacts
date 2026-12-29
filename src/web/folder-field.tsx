@@ -8,28 +8,37 @@ import type { Folder } from '../contract/folders.ts';
 export const NEW_FOLDER = 'new';
 
 type Props = {
-  folders: readonly Folder[];
-  defaultValue: string;
+  /** Left out while they are still to come. */
+  folders: readonly Folder[] | undefined;
+  /** The folder that is chosen until someone chooses another one. */
+  start: string;
   hidden?: boolean;
+  isBusy: boolean;
   /** Of the form: for the choice, and for the name of a new one. */
   field: { name: string; error: string | undefined };
   name: { name: string; error: string | undefined };
 };
 
-export function FolderField({ folders, defaultValue, hidden = false, field, name }: Props) {
-  const [isNew, setNew] = useState(false);
-  // The open folder can be one that is gone.
-  const isThere = folders.some(({ id }) => id === defaultValue);
+export function FolderField({ folders = [], start, hidden = false, isBusy, field, name }: Props) {
+  const [chosen, setChosen] = useState<string>();
+  // Every folder that was here since the start. When the chosen one goes, the browser would
+  // choose the first one of the list without a word, and the server can say what is wrong.
+  const [seen] = useState(() => new Map<string, Folder>());
+  for (const folder of folders) seen.set(folder.id, folder);
+  const value = chosen ?? (seen.has(start) ? start : NO_FOLDER);
+  const gone = folders.some(({ id }) => id === value) ? undefined : seen.get(value);
+  const isNew = value === NEW_FOLDER;
   return (
     <>
       <Select
         label="Folder"
-        defaultValue={isThere ? defaultValue : NO_FOLDER}
+        value={value}
         hidden={hidden}
-        onChange={({ currentTarget: { value } }) => setNew(value === NEW_FOLDER)}
+        inert={isBusy}
+        onChange={({ currentTarget }) => setChosen(currentTarget.value)}
         {...field}
       >
-        {folders.map(({ id, name }) => (
+        {[...folders, ...(gone ? [gone] : [])].map(({ id, name }) => (
           <option key={id} value={id}>
             {name}
           </option>
@@ -37,7 +46,9 @@ export function FolderField({ folders, defaultValue, hidden = false, field, name
         <option value={NO_FOLDER}>No folder</option>
         <option value={NEW_FOLDER}>New folder…</option>
       </Select>
-      {isNew && !hidden && <Field label="Name of the new folder" autoComplete="off" {...name} />}
+      {isNew && !hidden && (
+        <Field label="Name of the new folder" autoComplete="off" readOnly={isBusy} {...name} />
+      )}
     </>
   );
 }

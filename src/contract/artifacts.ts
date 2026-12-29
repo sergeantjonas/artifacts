@@ -26,10 +26,7 @@ export type Artifact = z.infer<typeof artifactSchema>;
 
 export const artifactPathSchema = z.object({ id: z.uuid() });
 
-/**
- * What goes along with a file. In headers, because the file is the body, and nginx writes an
- * address in its log.
- */
+/** What goes along with a file. In headers, because the file is the body. */
 export const fileHeadersSchema = z.object({
   /** One that somebody typed, written with `encodeURIComponent`. A next file leaves it alone. */
   'artifact-title': z.optional(z.string()),

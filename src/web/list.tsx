@@ -131,7 +131,7 @@ export function ListPage() {
       {adding && (
         <Add
           dropped={adding.file}
-          folders={overview.data?.folders ?? []}
+          folders={overview.data?.folders}
           folder={folder}
           onClose={() => setAdding(undefined)}
         />

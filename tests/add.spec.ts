@@ -90,6 +90,62 @@ test('makes a file the new version of an artifact with the same title', async ({
   expect((await (await request.get(`/api/artifacts/${id}`)).json()).versions).toBe(2);
 });
 
+test('a title that was typed to find an artifact does not change that one', async ({
+  page,
+  request,
+}) => {
+  const title = unique('Orbits');
+  const id = await add(request, html(title));
+  await page.goto('/');
+  await drop(page, [{ name: 'orbits.html', text: html(title, 'better') }]);
+  await dialog(page).getByLabel('Title').fill(title.toUpperCase());
+  await dialog(page).getByRole('button', { name: 'Make this its new version' }).click();
+  await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(message(page, `“${title}” has a new version`)).toBeVisible();
+
+  // Its title is still that of its file.
+  const data = html(`${title}, next`);
+  await request.put(`/api/artifacts/${id}/file`, {
+    headers: { 'content-type': 'text/html' },
+    data,
+  });
+  const { title: next, versions } = await (await request.get(`/api/artifacts/${id}`)).json();
+  expect([next, versions]).toEqual([`${title}, next`, 3]);
+});
+
+test('Cancel stops what is being sent, and a file dropped meanwhile is refused', async ({
+  page,
+}) => {
+  const reports: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('page-errors')) reports.push(request.postData() ?? '');
+  });
+  await page.goto('/');
+  await page.route('**/file', () => {});
+  await drop(page, [{ name: 'first.html', text: html(unique('First')) }]);
+  await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog(page).getByRole('button', { name: 'Adding…' })).toBeVisible();
+  await drop(page, [{ name: 'second.html', text: html('Second') }]);
+  await expect(message(page, 'Drop it again')).toBeVisible();
+  await expect(dialog(page).getByText('first.html')).toBeVisible();
+
+  const failed = page.waitForEvent('requestfailed');
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await failed;
+  await expect(dialog(page)).toBeHidden();
+  await page.waitForTimeout(300);
+  expect(reports).toEqual([]);
+});
+
+test('asks before the name of a new folder is thrown away', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await dialog(page).getByLabel('Folder', { exact: true }).selectOption('new');
+  await dialog(page).getByLabel('Name of the new folder').fill('Typed');
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Keep it' })).toBeVisible();
+});
+
 test('says at once what is wrong with a file, and sends nothing', async ({ page }) => {
   let sent = 0;
   page.on('request', (request) => {
@@ -123,12 +179,18 @@ test('keeps everything when no answer comes, and adds it once when it is sent ag
     await route.fetch();
     await route.abort();
   });
+  // It looks for the title before it is sent, and again after the failure.
+  const lookUp = () => page.waitForResponse((response) => response.url().includes('?title='));
+  const before = lookUp();
   await drop(page, [{ name: 'lost.html', text: html(title) }]);
+  await before;
+  const after = lookUp();
   await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(dialog(page).getByRole('alert').filter({ hasText: 'not' })).toContainText(
     'Nothing here is lost',
   );
   await page.unroute('**/file');
+  await after;
   // The one that is there already is this one, and no other with the same title.
   await expect(dialog(page).getByText('There is one with this title')).toBeHidden();
   await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();

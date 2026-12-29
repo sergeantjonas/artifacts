@@ -59,6 +59,7 @@ test('refuses a title or a folder that cannot be, and then keeps nothing', async
   await folder(gone, 'Gone');
   await db.update(folders).set({ removedAt: sql`now()` });
   for (const [header, value, status, path] of [
+    ['artifact-title', '100% sure', 400, 'title'],
     ['artifact-title', '%E9', 400, 'title'],
     ['artifact-title', '%20', 400, 'title'],
     ['artifact-title', 'a%00b', 400, 'title'],

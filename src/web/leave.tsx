@@ -1,5 +1,6 @@
 import { Button } from '@vyoh/ui/button';
 import { Dialog } from '@vyoh/ui/dialog';
+import { Messages } from '@vyoh/ui/message';
 
 type Props = { open: boolean; stay: () => void; leave: () => void };
 
@@ -15,6 +16,7 @@ export function Leave({ open, stay, leave }: Props) {
           Throw it away
         </Button>
       </div>
+      <Messages close="Close" />
     </Dialog>
   );
 }
