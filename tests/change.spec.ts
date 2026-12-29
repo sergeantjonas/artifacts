@@ -50,6 +50,16 @@ test('changes a title and moves to a new folder', async ({ page, request }) => {
   await expect(row(page, next)).toContainText(folder);
 });
 
+test('gives the focus back to the row that stays in the list', async ({ page, request }) => {
+  const title = unique('Stays here');
+  await add(request, html(title));
+  await page.goto('/');
+  await openChange(page, title);
+  await dialog(page).getByLabel('Title').fill(`${title}, typed`);
+  await dialog(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: `Change ${title}, typed` })).toBeFocused();
+});
+
 test('removes an artifact, and Undo brings it back', async ({ page, request }) => {
   const title = unique('Heating');
   await add(request, html(title));
@@ -103,7 +113,7 @@ test('says that another tab removed it, and keeps what is typed', async ({ page,
 
 test('a folder that goes while the form is open changes no choice', async ({ page, request }) => {
   const [title, first, second] = [unique('Stays'), unique('0 first'), unique('Zz')];
-  await makeFolder(request, first);
+  const other = await makeFolder(request, first);
   const folder = await makeFolder(request, second);
   const id = await add(request, html(title));
   await request.patch(`/api/artifacts/${id}`, { data: { folder } });
@@ -111,7 +121,9 @@ test('a folder that goes while the form is open changes no choice', async ({ pag
   await openChange(page, title);
   await dialog(page).getByLabel('Folder', { exact: true }).selectOption('none');
   await dialog(page).getByLabel('Folder', { exact: true }).selectOption(folder);
-  await request.put(`/api/folders/${folder}/removed`, { data: { removed: true } });
+  for (const id of [folder, other]) {
+    await request.put(`/api/folders/${id}/removed`, { data: { removed: true } });
+  }
   // Coming back to the tab asks for the folders again, once they are old.
   await page.clock.install();
   await page.clock.fastForward(120_000);
@@ -121,6 +133,8 @@ test('a folder that goes while the form is open changes no choice', async ({ pag
   );
   const { folders } = await (await asked).json();
   expect(folders.map((one: { id: string }) => one.id)).not.toContain(folder);
+  // The one that nobody chose is gone from the choice by then.
+  await expect(dialog(page).getByRole('option', { name: first })).toHaveCount(0);
   await expect(dialog(page).getByLabel('Folder', { exact: true })).toHaveValue(folder);
 });
 

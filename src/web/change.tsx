@@ -24,12 +24,12 @@ type Props = {
   artifact: Artifact;
   folders: readonly Folder[] | undefined;
   onClose: () => void;
-  /** It can have left the list that is open, with the button that opened this. */
-  onGone: () => void;
+  onSaved: (after: Artifact) => void;
+  onRemoved: () => void;
 };
 
 /** Gives an artifact another title or folder, or removes it. */
-export function Change({ artifact, folders, onClose, onGone }: Props) {
+export function Change({ artifact, folders, onClose, onSaved, onRemoved }: Props) {
   const [newFolderId] = useState(() => crypto.randomUUID());
   const before = artifact.folder?.id ?? NO_FOLDER;
   const save = useMutation({
@@ -48,7 +48,7 @@ export function Change({ artifact, folders, onClose, onGone }: Props) {
     meta: { changes: CHANGES },
     onError: useStale(),
   });
-  const form = useForm(formSchema, { texts: FORM_TEXTS, send: save.mutateAsync, done: onGone });
+  const form = useForm(formSchema, { texts: FORM_TEXTS, send: save.mutateAsync, done: onSaved });
   const removal = useRemoval('artifacts', artifact.id, artifact.title);
   return (
     <FormDialog
@@ -61,7 +61,7 @@ export function Change({ artifact, folders, onClose, onGone }: Props) {
           variant="quiet"
           className="mr-auto text-destructive"
           busy={removal.isRemoving}
-          onClick={() => removal.remove(onGone)}
+          onClick={() => removal.remove(onRemoved)}
         >
           Remove
         </Button>

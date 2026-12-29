@@ -58,7 +58,7 @@ export function ListPage() {
 
   const newFolder = () => setMakingFolder(true);
   const changeFolder = () => setChangingFolder(true);
-  /** What changed can leave the list with its button, so the focus needs another place. */
+  /** What leaves the list takes its button along, so the focus needs another place. */
   const toHeading = () => {
     flushSync(() => {
       setChanging(undefined);
@@ -159,7 +159,8 @@ export function ListPage() {
           artifact={changing}
           folders={overview.data?.folders}
           onClose={() => setChanging(undefined)}
-          onGone={toHeading}
+          onSaved={(after) => (isInList(after, search) ? setChanging(undefined) : toHeading())}
+          onRemoved={toHeading}
         />
       )}
       {isChangingFolder && openFolder && (
@@ -184,6 +185,11 @@ export function ListPage() {
     </main>
   );
 }
+
+/** Whether it is still in the open folder, with what is looked for in its title. */
+const isInList = ({ folder: its, title }: Artifact, { folder, q = '' }: ListSearch) =>
+  (folder === undefined || folder === (its?.id ?? NO_FOLDER)) &&
+  title.toLowerCase().includes(q.toLowerCase());
 
 function searchLabel(folder: string | undefined, name: string | undefined): string {
   if (folder === NO_FOLDER) return 'Search outside folders';
