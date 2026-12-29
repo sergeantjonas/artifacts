@@ -1,0 +1,64 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "01fbc26e-33f9-4a68-9b94-2e179ca2af87",
+  "prevIds": [
+    "78c909a3-32f5-48a0-bfcd-110128fe5fb7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "artifacts",
+        "artifacts_removed_at_id_index"
+      ],
+      "writes": [
+        "s|idx|public.artifacts_removed_at_id_index",
+        "n|idx|public.artifacts_removed_at_id_index",
+        "e|idx|public.artifacts_removed_at_id_index",
+        "n|rel|public.artifacts_removed_at_id_index"
+      ],
+      "reads": [
+        "n|tbl|public.artifacts",
+        "n|sch|public",
+        "n|col|public.artifacts.removed_at",
+        "n|col|public.artifacts.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "artifacts",
+        "name": "artifacts_removed_at_id_index",
+        "nameExplicit": false,
+        "columns": [
+          {
+            "value": "removed_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"removed_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

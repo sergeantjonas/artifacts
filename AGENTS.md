@@ -14,6 +14,10 @@ What is unusual here. The README has the commands and the layout.
   as its title. The title and the folder that go along with a file are headers.
 - **The page makes the id of a new thing,** once per form. So what is sent again after a lost
   answer is there once, and every `PUT` has to be harmless to send twice.
+- **What is removed keeps its row,** with a moment in `removed_at`. `DELETE /api/removed/:id`
+  is the only thing that removes for good, with the files that no version shows any more.
+- **A new route that changes something is no `POST` without a body.** A browser sends that
+  from another site without asking first, and any other method not.
 - **A file only comes in through `keep()`,** and is only read from `files`. What changes
   versions or files calls `takeTurn()` first, at the start of its transaction.
 - **A query on `files` names its columns,** because `bytes` is up to 5 MB.

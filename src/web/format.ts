@@ -27,6 +27,9 @@ export const dayChanged = ({ changedAt }: Changed) => day(dayOf(changedAt));
 /** Such as "28 Dec", under the heading of its month. */
 export const dayInMonth = ({ changedAt }: Changed) => day(dayOf(changedAt), { year: false });
 
+/** The day of any moment, such as "28 Dec 2026". */
+export const dayOfMoment = (at: string) => day(dayOf(at));
+
 /** Such as "48.2 kB". */
 export const fileSize = (bytes: number) => size(bytes, en);
 

@@ -9,6 +9,7 @@ import * as schema from './db/schema.ts';
 import { foldersRoutes } from './folders.ts';
 import { overview } from './overview.ts';
 import { guardOwnPages } from './policy.ts';
+import { removing } from './removing.ts';
 
 // zod/mini has no texts of its own: without these, a refused request only
 // hears "Invalid input".
@@ -26,5 +27,6 @@ export function buildApp(options: AppOptions = {}): Server {
   app.register(artifactPage(db), { prefix: '/api' });
   app.register(overview(db), { prefix: '/api' });
   app.register(foldersRoutes(db), { prefix: '/api' });
+  app.register(removing(db), { prefix: '/api' });
   return app;
 }

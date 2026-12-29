@@ -26,6 +26,12 @@ export type Artifact = z.infer<typeof artifactSchema>;
 
 export const artifactPathSchema = z.object({ id: z.uuid() });
 
+/** What `PATCH /api/artifacts/:id` takes. What is left out stays, also when it just changed. */
+export const changeSchema = z.object({
+  title: z.optional(titleSchema),
+  folder: z.optional(z.union([z.uuid(), z.literal(NO_FOLDER)])),
+});
+
 /** What goes along with a file. In headers, because the file is the body. */
 export const fileHeadersSchema = z.object({
   /** One that somebody typed, written with `encodeURIComponent`. A next file leaves it alone. */

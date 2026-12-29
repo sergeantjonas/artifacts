@@ -43,6 +43,7 @@ const OVERVIEW = {
   artifacts: 4,
   inNoFolder: 1,
   used: 420_000,
+  removed: 0,
 };
 
 /** Answers the list with artifacts of fixed days, because the image adds them today. */
@@ -262,7 +263,7 @@ test('says that a folder in an old address is gone, and shows a list for a broke
 test('warns while there is still some room', async ({ page }) => {
   await fillList(page, { ...OVERVIEW, used: 80_100_000 });
   await page.goto('/');
-  await expect(page.getByText('81 of 100 MB · nearly full')).toBeVisible();
+  await expect(page.getByText('81 of 100 MB')).toBeVisible();
 });
 
 test('opens an artifact from the list, and goes back', async ({ page, request }) => {

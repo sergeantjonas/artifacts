@@ -16,6 +16,8 @@ type World = {
 
 type Attack = {
   name: string;
+  /** What the attack needs, before it starts. */
+  before?: (world: Pick<World, 'request' | 'victim'>) => Promise<unknown>;
   /** Runs in the artifact, after `ELSEWHERE` and `VICTIM` are set. */
   script: string;
   succeeded: (world: World) => Promise<boolean> | boolean;
@@ -59,6 +61,45 @@ const attacks: Attack[] = [
     succeeded: async ({ request, victim }) => {
       const { folders } = await (await request.get('/api/overview')).json();
       return folders.some(({ name }: { name: string }) => name === victim);
+    },
+  },
+  {
+    name: 'gives another artifact a title',
+    script: `fetch('/api/artifacts/' + VICTIM, { method: 'PATCH', credentials: 'include',
+      headers: { 'content-type': 'application/json' }, body: '{"title":"Taken over"}' });`,
+    succeeded: async ({ request, victim }) => {
+      const { title } = await (await request.get(`/api/artifacts/${victim}`)).json();
+      return title === 'Taken over';
+    },
+  },
+  {
+    name: 'removes another artifact',
+    script: `fetch('/api/artifacts/' + VICTIM + '/removed', { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json' }, body: '{"removed":true}' });`,
+    succeeded: async ({ request, victim }) =>
+      (await request.get(`/api/artifacts/${victim}`)).status() === 404,
+  },
+  {
+    name: 'removes a folder',
+    before: ({ request, victim }) =>
+      request.put(`/api/folders/${victim}`, { data: { name: victim } }),
+    script: `fetch('/api/folders/' + VICTIM + '/removed', { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json' }, body: '{"removed":true}' });`,
+    succeeded: async ({ request, victim }) => {
+      const { folders } = await (await request.get('/api/overview')).json();
+      return !folders.some(({ name }: { name: string }) => name === victim);
+    },
+  },
+  {
+    // It has no body, so nothing but the method makes a browser ask first.
+    name: 'removes an artifact for good',
+    before: ({ request, victim }) =>
+      request.put(`/api/artifacts/${victim}/removed`, { data: { removed: true } }),
+    script: `fetch('/api/removed/' + VICTIM, { method: 'DELETE', credentials: 'include' });`,
+    // Taking back what is gone for good gives a 404.
+    succeeded: async ({ request, victim }) => {
+      const data = { removed: true };
+      return (await request.put(`/api/artifacts/${victim}/removed`, { data })).status() === 404;
     },
   },
   {
@@ -135,7 +176,7 @@ const attacks: Attack[] = [
   },
 ];
 
-for (const { name, script, succeeded, tells } of attacks) {
+for (const { name, before, script, succeeded, tells } of attacks) {
   for (const isGuarded of [false, true]) {
     test(`an artifact that ${name}: ${isGuarded ? 'stopped' : 'succeeds without protection'}`, async ({
       browser,
@@ -148,6 +189,7 @@ for (const { name, script, succeeded, tells } of attacks) {
       try {
         const page = await context.newPage();
         const victim = await add(request, '<!doctype html><title>Victim</title>');
+        await before?.({ request, victim });
         const id = await add(
           request,
           `<!doctype html><title>Attacker</title><body><script>

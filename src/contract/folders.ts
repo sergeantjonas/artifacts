@@ -23,6 +23,8 @@ export const overviewSchema = z.object({
   inNoFolder: z.number(),
   /** What all files take together, of `MOST_TOGETHER`. */
   used: z.number(),
+  /** How many artifacts and folders were removed, and can come back. */
+  removed: z.number(),
 });
 
 export type Overview = z.infer<typeof overviewSchema>;

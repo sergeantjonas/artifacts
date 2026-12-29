@@ -107,5 +107,7 @@ test('the overview counts what is in each folder, and all files with those of re
     artifacts: 4,
     inNoFolder: 2,
     used: 1200,
+    // Two artifacts and a folder.
+    removed: 3,
   });
 });

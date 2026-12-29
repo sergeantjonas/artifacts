@@ -1,0 +1,1 @@
+CREATE INDEX "artifacts_removed_at_id_index" ON "artifacts" ("removed_at","id") WHERE "removed_at" is not null;

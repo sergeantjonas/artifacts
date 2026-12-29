@@ -3,6 +3,7 @@ import type { Database } from '@vyoh/server/database';
 import { isNull } from 'drizzle-orm';
 import { folderNameSchema, folderPathSchema, folderSchema } from '../contract/folders.ts';
 import * as schema from './db/schema.ts';
+import { refuseTaken } from './taken.ts';
 
 const { folders } = schema;
 
@@ -30,19 +31,3 @@ export const foldersRoutes = (db: Database<typeof schema>) => async (app: Server
     },
   );
 };
-
-/** Two folders cannot have the same name. The index says so, also for two at once. */
-async function refuseTaken<Rows>(query: PromiseLike<Rows>): Promise<Rows> {
-  try {
-    return await query;
-  } catch (error) {
-    if (!isTaken(error)) throw error;
-    const message = 'There is a folder with this name already.';
-    throw new Refusal(409, message, [{ in: 'body', path: ['name'], message }]);
-  }
-}
-
-function isTaken(error: unknown): boolean {
-  const cause = error instanceof Error ? error.cause : undefined;
-  return Object(cause).code === '23505' && Object(cause).constraint === 'folders_name';
-}

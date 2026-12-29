@@ -1,18 +1,21 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { Refused } from '@vyoh/server/page';
 import { from, pagesOf } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
 import { ListEnd } from '@vyoh/ui/list-end';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import * as z from 'zod/mini';
 import { type Artifact, artifactsSchema, NO_FOLDER, PER_PAGE } from '../contract/artifacts.ts';
 import { MOST_TOGETHER, type Overview, overviewSchema } from '../contract/folders.ts';
 import { Add } from './add.tsx';
+import { Change } from './change.tsx';
 import { Drop } from './drop.tsx';
-import { NewFolder } from './folder-dialog.tsx';
+import { ChangeFolder, NewFolder } from './folder-dialog.tsx';
 import { FolderChoice, FolderLinks } from './folders.tsx';
 import { byMonth, dayInMonth, megabytes } from './format.ts';
+import { LIST_TEXTS } from './list-texts.ts';
+import { MoreButton } from './more.tsx';
 import { Search } from './search.tsx';
 import { useTitle } from './title.ts';
 
@@ -44,13 +47,25 @@ export function ListPage() {
   const list = useInfiniteQuery({ ...listQuery(search), placeholderData: keepPreviousData });
   const overview = useQuery(overviewQuery);
   const heading = useRef<HTMLHeadingElement>(null);
-  const name = overview.data?.folders.find(({ id }) => id === folder)?.name;
+  const openFolder = overview.data?.folders.find(({ id }) => id === folder);
+  const name = openFolder?.name;
   const [adding, setAdding] = useState<{ file?: File }>();
+  const [changing, setChanging] = useState<Artifact>();
+  const [isChangingFolder, setChangingFolder] = useState(false);
   const [isMakingFolder, setMakingFolder] = useState(false);
   const navigate = route.useNavigate();
   useTitle(name ? `${name} · Artifacts` : 'Artifacts');
 
   const newFolder = () => setMakingFolder(true);
+  const changeFolder = () => setChangingFolder(true);
+  /** What was removed goes with its button, so the focus needs another place. */
+  const isRemoved = () => {
+    flushSync(() => {
+      setChanging(undefined);
+      setChangingFolder(false);
+    });
+    heading.current?.focus();
+  };
   // The button goes when the folders come, so the focus needs another place.
   const askAgain = async () => {
     if ((await overview.refetch()).isSuccess) heading.current?.focus();
@@ -71,14 +86,24 @@ export function ListPage() {
       <div className="mt-6 gap-10 md:grid md:grid-cols-[12rem_minmax(0,1fr)]">
         <div className="max-md:hidden">
           {overview.data && (
-            <FolderLinks overview={overview.data} open={folder} onNew={newFolder} />
+            <FolderLinks
+              overview={overview.data}
+              open={folder}
+              onNew={newFolder}
+              onChange={changeFolder}
+            />
           )}
         </div>
         <div className="min-w-0">
           <div className="flex gap-2.5">
             <Search key={folder} q={q} label={searchLabel(folder, name)} />
             {overview.data && (
-              <FolderChoice overview={overview.data} open={folder} onNew={newFolder} />
+              <FolderChoice
+                overview={overview.data}
+                open={folder}
+                onNew={newFolder}
+                onChange={changeFolder}
+              />
             )}
           </div>
           <p role="status" className="ui-only-read">
@@ -88,7 +113,9 @@ export function ListPage() {
               : ''}
           </p>
           <div className={list.isPlaceholderData ? 'opacity-60' : undefined}>
-            {list.data && <Months artifacts={list.data} withFolder={!folder} />}
+            {list.data && (
+              <Months artifacts={list.data} withFolder={!folder} onChange={setChanging} />
+            )}
             {list.data?.length === 0 && !list.isPlaceholderData && (
               <Nothing {...search} isGone={isGone(folder, overview.data)} />
             )}
@@ -99,18 +126,9 @@ export function ListPage() {
             list={list}
             // The line below it would move away each time that someone gets near.
             onlyByHand
-            texts={{
-              more: 'Show more',
-              loading: 'Asking the server…',
-              again: 'Try again',
-              failed: (error) =>
-                error instanceof Refused
-                  ? error.message
-                  : 'The server did not answer. It may be restarting. Trying again usually helps.',
-              added: (count, total) => `${count} more, ${total} in all`,
-            }}
+            texts={LIST_TEXTS}
           />
-          <Room used={overview.data?.used} />
+          {overview.data && <Room {...overview.data} />}
           {/* While it is asked again it has no error. */}
           {overview.errorUpdateCount > 0 && !overview.data && (
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -134,6 +152,24 @@ export function ListPage() {
           folders={overview.data?.folders}
           folder={folder}
           onClose={() => setAdding(undefined)}
+        />
+      )}
+      {changing && (
+        <Change
+          artifact={changing}
+          folders={overview.data?.folders}
+          onClose={() => setChanging(undefined)}
+          onRemoved={isRemoved}
+        />
+      )}
+      {isChangingFolder && openFolder && (
+        <ChangeFolder
+          folder={openFolder}
+          onClose={() => setChangingFolder(false)}
+          onRemoved={() => {
+            isRemoved();
+            void navigate({ search: {} });
+          }}
         />
       )}
       {isMakingFolder && (
@@ -184,28 +220,46 @@ function Nothing({ folder, q, isGone }: ListSearch & { isGone: boolean }) {
 }
 
 /** How full it is, with a warning while there is still room for some files. */
-function Room({ used }: { used: number | undefined }) {
-  if (used === undefined) return null;
+function Room({ used, removed }: Overview) {
   return (
-    <p className="mt-8 font-figures text-[0.8125rem] text-muted-foreground">
-      {megabytes(used)} of {megabytes(MOST_TOGETHER)} MB
+    <p className="mt-8 flex flex-wrap items-center gap-x-2 font-figures text-[0.8125rem] text-muted-foreground">
+      <span>
+        {megabytes(used)} of {megabytes(MOST_TOGETHER)} MB
+      </span>
       {used >= MOST_TOGETHER * 0.8 && (
-        <span className="font-sans font-medium text-warning"> · nearly full</span>
+        <span className="font-sans font-medium text-warning">nearly full</span>
+      )}
+      {removed > 0 && (
+        <>
+          <span aria-hidden="true">·</span>
+          <Link
+            to="/removed"
+            className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground sm:min-h-8"
+          >
+            {removed} removed
+          </Link>
+        </>
       )}
     </p>
   );
 }
 
-type MonthsProps = { artifacts: readonly Artifact[]; withFolder: boolean };
+type OnChange = { onChange: (artifact: Artifact) => void };
+type MonthsProps = OnChange & { artifacts: readonly Artifact[]; withFolder: boolean };
 
-function Months({ artifacts, withFolder }: MonthsProps) {
+function Months({ artifacts, withFolder, onChange }: MonthsProps) {
   return [...byMonth(artifacts)].map(([month, ofMonth]) => (
     <section key={month} aria-label={month} className="mt-5">
       <h2 className="pb-1.5 text-sm font-semibold">{month}</h2>
       <ul className="divide-y divide-border border-t border-foreground">
         {ofMonth.map((artifact) => (
-          <li key={artifact.id}>
+          <li key={artifact.id} className="flex items-center gap-1">
             <Row artifact={artifact} withFolder={withFolder} />
+            <MoreButton
+              label={`Change ${artifact.title}`}
+              className="-mr-2"
+              onClick={() => onChange(artifact)}
+            />
           </li>
         ))}
       </ul>
@@ -220,7 +274,7 @@ function Row({ artifact, withFolder }: { artifact: Artifact; withFolder: boolean
     <Link
       to="/a/$id"
       params={{ id }}
-      className="group flex min-h-12 flex-col justify-center py-1.5 sm:min-h-11 sm:flex-row sm:items-baseline sm:justify-start sm:gap-4 sm:py-2.5"
+      className="group flex min-h-12 min-w-0 flex-1 flex-col justify-center py-1.5 sm:min-h-11 sm:flex-row sm:items-baseline sm:justify-start sm:gap-4 sm:py-2.5"
     >
       <span className="min-w-0 font-medium break-words decoration-1 underline-offset-4 group-hover:underline sm:flex-1">
         {title}
