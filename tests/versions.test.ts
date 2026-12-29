@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { asc, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeEach, expect, test } from 'vitest';
@@ -16,8 +15,8 @@ beforeEach(async () => {
 
 const newId = () => crypto.randomUUID();
 const page = (title: string) => `<!doctype html><title>${title}</title>`;
-const put = (id: string, title: string, to = app) =>
-  to.inject({
+const put = (id: string, title: string) =>
+  app.inject({
     method: 'PUT',
     url: `/api/artifacts/${id}/file`,
     headers: { 'content-type': 'text/html' },
@@ -39,16 +38,6 @@ const kept = async (id: string) => {
     .where(eq(versions.artifactId, id))
     .orderBy(asc(versions.number));
   return rows.map(({ number, bytes }) => [number, bytes.toString()]);
-};
-
-/** Stores a file as the app did before it had versions. */
-const putWithoutVersion = (id: string, title: string) => {
-  const file = Buffer.from(page(title));
-  const old = { title, file, size: file.length, hash: `hash of ${title}` };
-  return db
-    .insert(artifacts)
-    .values({ id, ...old })
-    .onConflictDoUpdate({ target: artifacts.id, set: old });
 };
 
 test('each file that comes in is a version, and the newest one shows', async () => {
@@ -113,84 +102,12 @@ test('100 MB is the most for all files, with older versions and removed artifact
   expect(await titles()).toEqual(['Fits', 'Fits']);
 });
 
-test('a file from the app without versions becomes one, before the first answer', async () => {
-  const [added, replaced, wentBack, same] = [newId(), newId(), newId(), newId()];
-  for (const id of [replaced, wentBack, same]) await put(id, 'One');
-  await put(wentBack, 'Two');
-  await putWithoutVersion(added, 'Added');
-  await putWithoutVersion(replaced, 'Late');
-  // The content of version 1, stored once more after version 2.
-  const [one] = await db
-    .select()
-    .from(files)
-    .where(sql`bytes = ${Buffer.from(page('One'))}`);
-  await db.update(artifacts).set({ hash: one?.hash }).where(eq(artifacts.id, wentBack));
-
-  // In the place of the server that ran before, and with a file for one of them at once.
-  const next = buildApp({ logger: false });
-  const list = () => next.inject({ method: 'GET', url: '/api/artifacts' });
-  const [first, second] = await Promise.all([list(), list(), put(replaced, 'Two', next)]);
-  await next.close();
-
-  for (const response of [first, second]) expect(response.json().items).toHaveLength(4);
-  expect(await kept(added)).toEqual([[1, page('Added')]]);
-  expect(await kept(replaced)).toEqual([
-    [1, page('One')],
-    [2, page('Late')],
-    [3, page('Two')],
-  ]);
-  expect((await kept(wentBack)).at(-1)).toEqual([3, page('One')]);
-  expect(await kept(same)).toHaveLength(1);
-});
-
-test('a check of the server makes no version, and a request does, also after one that failed', async () => {
-  const id = newId();
-  await putWithoutVersion(id, 'Late');
-  const next = buildApp({ logger: false });
-  const status = async (url: string) => (await next.inject({ method: 'GET', url })).statusCode;
-
-  expect(await status('/health')).toBe(200);
-  expect(await kept(id)).toEqual([]);
-  await db.execute(sql`alter table versions rename to away`);
-  try {
-    expect(await status('/api/artifacts')).toBe(500);
-  } finally {
-    await db.execute(sql`alter table away rename to versions`);
-  }
-  expect(await status('/api/artifacts')).toBe(200);
-  await next.close();
-  expect(await kept(id)).toEqual([[1, page('Late')]]);
-});
-
-test('the app without versions finds the newest file where it reads it', async () => {
-  const id = newId();
-  for (const title of ['One', 'Two']) await put(id, title);
-
-  const { title, file, size, hash } = artifacts;
-  const [row] = await db.select({ title, file, size, hash }).from(artifacts);
-  expect(row).toMatchObject({
-    title: 'Two',
-    size: page('Two').length,
-    hash: createHash('sha256').update(page('Two')).digest('hex'),
-  });
-  expect(row?.file.toString()).toBe(page('Two'));
-});
-
-test('the old columns can be empty', async () => {
+test('a new version empties the old columns, so an old file is never taken for a new one', async () => {
   const id = newId();
   await put(id, 'One');
-  for (const column of ['file', 'size', 'hash']) {
-    await db.execute(
-      sql`alter table artifacts alter column ${sql.identifier(column)} drop not null`,
-    );
-  }
-  await db.execute(sql`update artifacts set file = null, size = null, hash = null`);
+  await db.execute(sql`update artifacts set file = 'x', size = 1, hash = 'old'`);
+  await put(id, 'Two');
 
-  const next = buildApp({ logger: false });
-  const list = await next.inject({ method: 'GET', url: '/api/artifacts' });
-  await next.close();
-  expect(list.json().items).toHaveLength(1);
-  expect(await shown(id)).toContain('<title>One</title>');
-  expect((await put(id, 'Two')).statusCode).toBe(200);
-  expect(await kept(id)).toHaveLength(2);
+  const { rows } = await db.$client.query('select file, size, hash from artifacts');
+  expect(rows).toEqual([{ file: null, size: null, hash: null }]);
 });

@@ -14,7 +14,7 @@ const { artifacts, files, versions } = schema;
  */
 const MOST_TOGETHER = 100_000_000;
 
-/** The way in for a file that is sent: makes the artifact, or gives it one more version. */
+/** The one way in for a file: makes the artifact, or gives it one more version. */
 export async function keep(db: Database<typeof schema>, id: string, file: Buffer): Promise<void> {
   const hash = createHash('sha256').update(file).digest('hex');
   const title = titleOf(file);
@@ -43,12 +43,14 @@ export async function keep(db: Database<typeof schema>, id: string, file: Buffer
       }
       await tx.insert(files).values({ hash, bytes: file, size });
     }
-    const newest = { file, size, hash, changedAt: sql`now()` };
     const itsTitle = sql`case when ${artifacts.hasOwnTitle} then ${artifacts.title} else ${title} end`;
     await tx
       .insert(artifacts)
-      .values({ id, title, ...newest })
-      .onConflictDoUpdate({ target: artifacts.id, set: { title: itsTitle, ...newest } });
+      .values({ id, title })
+      .onConflictDoUpdate({
+        target: artifacts.id,
+        set: { title: itsTitle, changedAt: sql`now()` },
+      });
     const number = (last?.number ?? 0) + 1;
     await tx.insert(versions).values({ artifactId: id, number, fileHash: hash });
   });

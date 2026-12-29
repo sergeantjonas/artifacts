@@ -9,12 +9,13 @@ What is unusual here. The README has the commands and the layout.
   `GET` of the app with the password.
 - **Every query on `artifacts` leaves out what has `removed_at`.** What shows is the version
   with the highest number: join it with `newestOf()`.
-- **A file that is sent only comes in through `keep()`,** and is only read from `files`. What
-  changes versions or files calls `takeTurn()` first, at the start of its transaction. The
-  columns `file`, `size` and `hash` of `artifacts` are for the app from before it had
-  versions, and only `catch-up.ts` reads them.
-- **A query on `files` or `artifacts` names its columns,** because both have one of up to
-  5 MB.
+- **A file only comes in through `keep()`,** and is only read from `files`. What changes
+  versions or files calls `takeTurn()` first, at the start of its transaction.
+- **A query on `files` names its columns,** because `bytes` is up to 5 MB.
+- **The database still has `file`, `size` and `hash` in `artifacts`,** and `schema.ts` does
+  not name them. Leave them out of a query by hand too: `file` is up to 5 MB. The next
+  `pnpm db:generate` drops them. That migration also has to drop the trigger
+  `empty_old_file`, or no version can come in any more.
 - **No real artifact goes in the repo,** also not as an example in a test.
 - **Node comes from pnpm.** `package.json` pins it and pnpm downloads it. Run
   everything through `pnpm`: a bare `node` is the machine's own, which may be

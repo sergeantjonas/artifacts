@@ -43,11 +43,6 @@ export const artifacts = pgTable(
     folderId: uuid('folder_id').references(() => folders.id, { onDelete: 'set null' }),
     /** Its id on claude.ai, so a link to it there finds it here. */
     claudeId: uuid('claude_id'),
-    // The newest file once more, and only `catch-up.ts` reads these three. The app from
-    // before it had versions needs them for its whole list, and runs again after going back.
-    file: bytea().notNull(),
-    size: integer().notNull(),
-    hash: text().notNull(),
     createdAt: moment('created_at').notNull().defaultNow(),
     /** When it got its newest version. */
     changedAt: moment('changed_at').notNull().defaultNow(),
