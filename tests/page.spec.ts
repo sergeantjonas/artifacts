@@ -11,6 +11,7 @@ const artifact = (title: string, changedAt: string, more = {}) => ({
   id: crypto.randomUUID(),
   title,
   size: 48_200,
+  version: 1,
   versions: 1,
   folder: null as typeof LEARNING | null,
   createdAt: '2026-10-01T10:00:00Z',

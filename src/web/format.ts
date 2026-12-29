@@ -2,7 +2,7 @@ import { dates, en, size } from '@vyoh/server/dates';
 import type { Artifact } from '../contract/artifacts.ts';
 
 // Only the owner uses this, so it has their zone and not that of a browser.
-const { day, dayOf } = dates('Europe/Brussels', en);
+const { day, dayOf, moment } = dates('Europe/Brussels', en);
 
 const MONTHS = [
   'January',
@@ -20,6 +20,9 @@ const MONTHS = [
 ];
 
 type Changed = Pick<Artifact, 'changedAt'>;
+
+/** Such as "28 Dec 2026, 21:14". */
+export const minuteOf = (at: string) => moment(at);
 
 /** Such as "28 Dec 2026". */
 export const dayChanged = ({ changedAt }: Changed) => day(dayOf(changedAt));

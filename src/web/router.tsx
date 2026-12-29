@@ -6,7 +6,7 @@ import {
   Outlet,
 } from '@tanstack/react-router';
 import { Messages } from '@vyoh/ui/message';
-import { ArtifactPage, artifactQuery } from './artifact.tsx';
+import { ArtifactPage, artifactQuery, versionOf, versionQuery } from './artifact.tsx';
 import { Broken, NotFound, Waiting } from './instead.tsx';
 import { ListPage, listQuery, overviewQuery, searchOf } from './list.tsx';
 import { RemovedPage, removedFoldersQuery, removedQuery } from './removed.tsx';
@@ -38,8 +38,11 @@ const listRoute = createRoute({
 const artifactRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/a/$id',
-  loader: ({ context, params }) => {
-    void context.queryClient.prefetchQuery(artifactQuery(params.id));
+  validateSearch: versionOf,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, params: { id }, deps: { version } }) => {
+    void context.queryClient.prefetchQuery(artifactQuery(id));
+    if (version) void context.queryClient.prefetchQuery(versionQuery(id, version));
   },
   component: ArtifactPage,
 });

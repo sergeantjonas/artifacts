@@ -21,11 +21,11 @@ export async function startFront(app: string, { isGuarded }: { isGuarded: boolea
       response.writeHead(401, { 'www-authenticate': 'Basic realm="test"' }).end();
       return;
     }
-    const id = /^\/a\/([^/?]+)$/.exec(url)?.[1];
+    const [, id, version] = /^\/a\/([^/?]+)(?:\?version=(\d+))?$/.exec(url) ?? [];
     if (!isGuarded && id) {
       response.writeHead(200, { 'content-type': 'text/html' });
       response.end(`<!doctype html><title>app</title><h1>Only for the owner</h1>
-        <iframe src="/api/artifacts/${id}/page" width="600" height="400"></iframe>`);
+        <iframe src="/api/artifacts/${id}/${version ? `versions/${version}/` : ''}page" width="600" height="400"></iframe>`);
       return;
     }
 

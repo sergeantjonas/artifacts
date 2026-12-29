@@ -3,7 +3,7 @@ import * as z from 'zod/mini';
 // What the page checks before it sends a file, and the server again when it comes.
 
 /** How much of a file is looked at, in bytes. */
-const START = 65_536;
+export const START = 65_536;
 
 const MOST_CHARACTERS = 200;
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
