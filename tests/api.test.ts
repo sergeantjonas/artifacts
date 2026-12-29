@@ -119,7 +119,43 @@ test('an artifact goes out in its sandbox, with a stand-in for storage after its
   expect(policy).toContain("default-src 'none'");
   expect(policy).toContain("form-action 'none'");
   expect(policy).toContain("frame-ancestors 'self'");
-  expect(response.body).toMatch(/^<!doctype html><script>[\s\S]*<\/script><title>Tides/);
+  expect(response.body).toMatch(
+    /^<!doctype html><script data-mark="\w+" [\s\S]*<\/script><title>Tides/,
+  );
+});
+
+test('each artifact has a mark of its own, and only the app itself fills a frame', async () => {
+  const [id, other] = [newId(), newId()];
+  for (const one of [id, other]) await put(one, PAGE);
+  await put(id, PAGE.replace('Tides', 'Tides, better'));
+  const open = async (path: string, site?: string, around = path.slice(0, 36)) => {
+    const { body, headers } = await get(`/api/artifacts/${path}/page`, {
+      'sec-fetch-dest': 'iframe',
+      ...(site && { 'sec-fetch-site': site }),
+      ...(around && { referer: `https://artifacts.test/a/${around}?version=1` }),
+    });
+    const [, mark, rest = ''] = /data-mark="(\w+)"([^>]*)>/.exec(body) ?? [];
+    return { mark, isFromApp: rest.includes('data-from-app'), etag: headers.etag };
+  };
+  const app = await open(id, 'same-origin');
+  expect(app.isFromApp).toBe(true);
+  expect((await open(`${id}/versions/1`, 'same-origin')).mark).toBe(app.mark);
+  expect(await open(id.toUpperCase(), 'same-origin', id)).toEqual(app);
+  expect((await open(other, 'same-origin')).mark).not.toBe(app.mark);
+  const others = [
+    ['cross-site'],
+    ['same-site'],
+    ['none'],
+    [],
+    ['same-origin', other],
+    ['same-origin', ''],
+  ];
+  for (const [site, around] of others) {
+    const one = await open(id, site, around);
+    expect(one).toMatchObject({ mark: app.mark, isFromApp: false });
+    // A browser keeps the two apart.
+    expect(one.etag).not.toBe(app.etag);
+  }
 });
 
 test('a visit to an artifact by itself goes to the page of the app, also when it is kept', async () => {

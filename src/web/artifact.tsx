@@ -7,13 +7,13 @@ import { tell } from '@vyoh/ui/message';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import * as z from 'zod/mini';
 import { type Artifact, artifactSchema } from '../contract/artifacts.ts';
-import { SANDBOX } from '../contract/sandbox.ts';
 import { type showSchema, versionPathSchema, versionSchema } from '../contract/versions.ts';
 import { Add } from './add.tsx';
 import { Change } from './change.tsx';
 import { Drop } from './drop.tsx';
 import { Failed } from './failed.tsx';
 import { dayOfMoment } from './format.ts';
+import { Frame } from './frame.tsx';
 import { NotFound } from './instead.tsx';
 import { overviewQuery } from './list.tsx';
 import { MoreButton } from './more.tsx';
@@ -245,17 +245,15 @@ function OneArtifact({ id }: { id: string }) {
                 </Button>
               </p>
             ) : (
-              /* It does not wait for the title. Without the `*`, Chrome refuses a page in a
-                 sandbox both of these. The key makes a new frame for another page, so that
-                 going back leaves the page and not only the frame. `Canvas` is what a
-                 browser puts behind a page without a background, white or dark. */
-              <iframe
+              /* It does not wait for the title. The key makes a new frame for another page,
+                 so that going back leaves the page and not only the frame. */
+              <Frame
                 key={page}
+                id={id}
                 title={data?.title ?? 'The artifact'}
                 src={`${addressOf(id)}${page}`}
-                sandbox={SANDBOX}
-                allow="clipboard-write *; fullscreen *"
-                className="w-full flex-1 bg-[Canvas]"
+                // Whether a version in the address is an older one is only known with the answer.
+                isKept={asked !== undefined && !data ? undefined : old === undefined}
               />
             )}
           </main>

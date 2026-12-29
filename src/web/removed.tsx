@@ -18,6 +18,7 @@ import {
 import { BackUnderAnotherName } from './folder-dialog.tsx';
 import { ForGood } from './for-good.tsx';
 import { dayOfMoment, fileSize } from './format.ts';
+import { forget } from './kept.ts';
 import { LIST_TEXTS } from './list-texts.ts';
 import { CHANGES, textOf, useStale } from './removal.ts';
 import { useTitle } from './title.ts';
@@ -159,7 +160,10 @@ export function RemovedPage() {
           address={`/api/removed/${leaving.id}`}
           name={`“${leaving.title}”`}
           onClose={() => setLeaving(undefined)}
-          onDone={isDone}
+          onDone={(text) => {
+            forget(leaving.id);
+            isDone(text);
+          }}
         >
           “{leaving.title}” goes with all its versions. Nothing brings it back.
         </ForGood>
