@@ -1,90 +1,176 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
-import { pagesOf } from '@vyoh/server/query';
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { Refused } from '@vyoh/server/page';
+import { from, pagesOf } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
+import { ListEnd } from '@vyoh/ui/list-end';
 import { useRef } from 'react';
-import { type Artifact, artifactsSchema } from '../contract/artifacts.ts';
-import { Failed } from './failed.tsx';
-import { byMonth, dayInMonth, fileSize } from './format.ts';
+import * as z from 'zod/mini';
+import { type Artifact, artifactsSchema, NO_FOLDER, PER_PAGE } from '../contract/artifacts.ts';
+import { MOST_TOGETHER, type Overview, overviewSchema } from '../contract/folders.ts';
+import { FolderChoice, FolderLinks } from './folders.tsx';
+import { byMonth, dayInMonth, megabytes } from './format.ts';
+import { Search } from './search.tsx';
 import { useTitle } from './title.ts';
 
-export const listQuery = pagesOf('/api/artifacts', artifactsSchema);
+/** What stands in the address of the list: the open folder, and what is looked for. */
+export type ListSearch = { folder?: string | undefined; q?: string | undefined };
+
+const isFolder = (value: unknown) => value === NO_FOLDER || z.safeParse(z.uuid(), value).success;
+
+/** Leaves out what is no folder, so an address that someone broke still shows a list. */
+export function searchOf({ folder, q }: Record<string, unknown>): ListSearch {
+  // The router reads `?q=12` as a number and `?q=true` as a yes, when someone wrote it by hand.
+  const isWords = ['string', 'number', 'boolean'].includes(typeof q);
+  const words = isWords ? String(q).slice(0, 200) : '';
+  // Both are named, because the router fills in what is left out with what it read.
+  return { folder: isFolder(folder) ? String(folder) : undefined, q: words || undefined };
+}
+
+export const listQuery = ({ folder, q }: ListSearch) =>
+  pagesOf('/api/artifacts', artifactsSchema, { folder, q });
+
+export const overviewQuery = from('/api/overview', overviewSchema);
+
+const route = getRouteApi('/');
 
 export function ListPage() {
-  useTitle('Artifacts');
-  const list = useInfiniteQuery(listQuery);
+  const search = route.useSearch();
+  const { folder, q } = search;
+  // The old rows stay until those of another folder or search are there.
+  const list = useInfiniteQuery({ ...listQuery(search), placeholderData: keepPreviousData });
+  const overview = useQuery(overviewQuery);
   const heading = useRef<HTMLHeadingElement>(null);
+  const name = overview.data?.folders.find(({ id }) => id === folder)?.name;
+  useTitle(name ? `${name} · Artifacts` : 'Artifacts');
 
-  // A retry that works takes its button away. Focus then moves to the heading, so the
-  // keyboard and a screen reader do not lose their place.
-  const retry = async () => {
-    if ((await list.refetch()).isSuccess) heading.current?.focus();
+  // The button goes when the folders come, so the focus needs another place.
+  const askAgain = async () => {
+    if ((await overview.refetch()).isSuccess) heading.current?.focus();
   };
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-8 sm:py-16">
+    <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
       <h1
         ref={heading}
         tabIndex={-1}
-        className="text-3xl font-semibold tracking-tight outline-none sm:text-4xl"
+        className="text-3xl font-semibold tracking-tight outline-none"
       >
         Artifacts
       </h1>
-      <div className="mt-8 flex flex-col gap-8 sm:mt-10 sm:gap-10">
-        {list.data ? (
-          <Months artifacts={list.data} />
-        ) : list.errorUpdateCount > 0 ? (
-          // A retry counts as a first load again, and has no error while it runs.
-          <Failed
-            error={list.error}
-            count={list.errorUpdateCount}
-            busy={list.isFetching}
-            onRetry={retry}
+      <div className="mt-6 gap-10 md:grid md:grid-cols-[12rem_minmax(0,1fr)]">
+        <div className="max-md:hidden">
+          {overview.data && <FolderLinks overview={overview.data} open={folder} />}
+        </div>
+        <div className="min-w-0">
+          <div className="flex gap-2.5">
+            <Search key={folder} q={q} label={searchLabel(folder, name)} />
+            {overview.data && <FolderChoice overview={overview.data} open={folder} />}
+          </div>
+          <p role="status" className="ui-only-read">
+            {/* Below the list something else says how many more came. */}
+            {q && list.data && list.data.length <= PER_PAGE && !list.isPlaceholderData
+              ? `${list.data.length}${list.hasNextPage ? ' or more' : ''} found`
+              : ''}
+          </p>
+          <div className={list.isPlaceholderData ? 'opacity-60' : undefined}>
+            {list.data && <Months artifacts={list.data} withFolder={!folder} />}
+            {list.data?.length === 0 && !list.isPlaceholderData && (
+              <Nothing {...search} isGone={isGone(folder, overview.data)} />
+            )}
+          </div>
+          <ListEnd
+            key={`${folder} ${q}`}
+            className="mt-6"
+            list={list}
+            // The line below it would move away each time that someone gets near.
+            onlyByHand
+            texts={{
+              more: 'Show more',
+              loading: 'Asking the server…',
+              again: 'Try again',
+              failed: (error) =>
+                error instanceof Refused
+                  ? error.message
+                  : 'The server did not answer. It may be restarting. Trying again usually helps.',
+              added: (count, total) => `${count} more, ${total} in all`,
+            }}
           />
-        ) : (
-          <p role="status" className="text-muted-foreground">
-            Asking the server…
-          </p>
-        )}
-        {list.isFetchNextPageError && (
-          <p role="alert" className="text-destructive">
-            The server did not answer this time.
-          </p>
-        )}
-        {list.hasNextPage && (
-          <Button
-            variant="outline"
-            className="self-start"
-            busy={list.isFetchingNextPage}
-            onClick={() => list.fetchNextPage()}
-          >
-            {list.isFetchingNextPage ? 'Asking…' : 'Show older ones'}
-          </Button>
-        )}
+          <Room used={overview.data?.used} />
+          {/* While it is asked again it has no error. */}
+          {overview.errorUpdateCount > 0 && !overview.data && (
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <p role="alert" key={overview.errorUpdateCount}>
+                The folders did not come.
+              </p>
+              <Button variant="outline" busy={overview.isFetching} onClick={askAgain}>
+                Ask for the folders
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     </main>
   );
 }
 
-function Months({ artifacts }: { artifacts: readonly Artifact[] }) {
-  if (artifacts.length === 0) {
+function searchLabel(folder: string | undefined, name: string | undefined): string {
+  if (folder === NO_FOLDER) return 'Search outside folders';
+  return name ? `Search in ${name}` : 'Search in titles';
+}
+
+/** An address can name a folder that was removed since. */
+const isGone = (folder: string | undefined, overview: Overview | undefined) =>
+  folder !== undefined &&
+  folder !== NO_FOLDER &&
+  overview !== undefined &&
+  !overview.folders.some(({ id }) => id === folder);
+
+function Nothing({ folder, q, isGone }: ListSearch & { isGone: boolean }) {
+  if (isGone) {
     return (
-      <p className="max-w-prose text-muted-foreground">
-        Nothing here yet. The README of the project says how to add the first one.
+      <p className="mt-6 max-w-prose text-muted-foreground">
+        This folder is not there.{' '}
+        <Link to="/" className="font-medium text-foreground underline underline-offset-4">
+          Show all artifacts
+        </Link>
       </p>
     );
   }
+  return (
+    <p className="mt-6 max-w-prose break-words text-muted-foreground">
+      {q
+        ? `Nothing with “${q}” in its title.`
+        : folder
+          ? 'Nothing in here yet.'
+          : 'Nothing here yet. The README of the project says how to add the first one.'}
+    </p>
+  );
+}
+
+/** How full it is, with a warning while there is still room for some files. */
+function Room({ used }: { used: number | undefined }) {
+  if (used === undefined) return null;
+  return (
+    <p className="mt-8 font-figures text-[0.8125rem] text-muted-foreground">
+      {megabytes(used)} of {megabytes(MOST_TOGETHER)} MB
+      {used >= MOST_TOGETHER * 0.8 && (
+        <span className="font-sans font-medium text-warning"> · nearly full</span>
+      )}
+    </p>
+  );
+}
+
+type MonthsProps = { artifacts: readonly Artifact[]; withFolder: boolean };
+
+function Months({ artifacts, withFolder }: MonthsProps) {
   return [...byMonth(artifacts)].map(([month, ofMonth]) => (
-    <section
-      key={month}
-      aria-label={month}
-      className="border-t border-foreground pt-2 sm:grid sm:grid-cols-[9rem_minmax(0,1fr)]"
-    >
-      <h2 className="pt-2 text-sm font-semibold sm:pt-3">{month}</h2>
-      <ul className="divide-y divide-border">
+    <section key={month} aria-label={month} className="mt-5">
+      <h2 className="pb-1.5 text-sm font-semibold">{month}</h2>
+      <ul className="divide-y divide-border border-t border-foreground">
         {ofMonth.map((artifact) => (
           <li key={artifact.id}>
-            <Row artifact={artifact} />
+            <Row artifact={artifact} withFolder={withFolder} />
           </li>
         ))}
       </ul>
@@ -92,25 +178,33 @@ function Months({ artifacts }: { artifacts: readonly Artifact[] }) {
   ));
 }
 
-function Row({ artifact }: { artifact: Artifact }) {
+/** On a phone the title has a line of its own, and the rest stands below it. */
+function Row({ artifact, withFolder }: { artifact: Artifact; withFolder: boolean }) {
+  const { id, title, folder, versions, changedAt } = artifact;
   return (
     <Link
       to="/a/$id"
-      params={{ id: artifact.id }}
-      className="group flex min-h-11 items-baseline gap-4 py-2.5"
+      params={{ id }}
+      className="group flex min-h-12 flex-col justify-center py-1.5 sm:min-h-11 sm:flex-row sm:items-baseline sm:justify-start sm:gap-4 sm:py-2.5"
     >
-      <span className="min-w-0 flex-1 font-medium break-words decoration-1 underline-offset-4 group-hover:underline">
-        {artifact.title}
+      <span className="min-w-0 font-medium break-words decoration-1 underline-offset-4 group-hover:underline sm:flex-1">
+        {title}
       </span>
-      <span className="hidden font-figures text-[0.8125rem] text-muted-foreground sm:block">
-        {fileSize(artifact)}
+      <span className="flex gap-3 text-[0.8125rem] text-muted-foreground sm:contents">
+        {withFolder && (
+          <span className={`truncate sm:w-24 ${folder ? '' : 'max-sm:hidden'}`}>
+            {folder?.name}
+          </span>
+        )}
+        <span
+          className={`shrink-0 font-figures sm:w-24 sm:text-right ${versions > 1 ? '' : 'max-sm:hidden'}`}
+        >
+          {versions > 1 && `${versions} versions`}
+        </span>
+        <time dateTime={changedAt} className="shrink-0 font-figures sm:w-16 sm:text-right">
+          {dayInMonth(artifact)}
+        </time>
       </span>
-      <time
-        dateTime={artifact.createdAt}
-        className="w-16 text-right font-figures text-[0.8125rem] text-muted-foreground"
-      >
-        {dayInMonth(artifact)}
-      </time>
     </Link>
   );
 }

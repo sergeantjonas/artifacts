@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
 import { ArtifactPage, artifactQuery } from './artifact.tsx';
 import { Broken, NotFound, Waiting } from './instead.tsx';
-import { ListPage, listQuery } from './list.tsx';
+import { ListPage, listQuery, overviewQuery, searchOf } from './list.tsx';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   notFoundComponent: NotFound,
@@ -13,8 +13,11 @@ const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
 const listRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  loader: ({ context }) => {
-    void context.queryClient.prefetchInfiniteQuery(listQuery);
+  validateSearch: searchOf,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => {
+    void context.queryClient.prefetchInfiniteQuery(listQuery(deps));
+    void context.queryClient.prefetchQuery(overviewQuery);
   },
   component: ListPage,
 });

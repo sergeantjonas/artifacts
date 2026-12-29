@@ -13,5 +13,5 @@
 6. **What should it not look like?** A shop or a gallery with pictures: the app cannot
    make a picture of an artifact, and an empty frame for each would only take room.
 
-The list stands under the month in which each artifact was added, because that is what
-someone remembers of it.
+The list stands under the month in which each artifact last changed, so one with a new
+version comes up. The folders are beside it, and on a phone in a choice above it.

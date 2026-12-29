@@ -4,33 +4,77 @@ import { checkLook } from '@vyoh/ui/test';
 import { SANDBOX } from '../src/contract/sandbox.ts';
 import { add } from './adding.ts';
 
-const artifact = (title: string, createdAt: string) => ({
+const LEARNING = { id: crypto.randomUUID(), name: 'Learning' };
+const HOME = { id: crypto.randomUUID(), name: 'Home' };
+
+const artifact = (title: string, changedAt: string, more = {}) => ({
   id: crypto.randomUUID(),
   title,
   size: 48_200,
-  createdAt,
+  versions: 1,
+  folder: null as typeof LEARNING | null,
+  createdAt: '2026-10-01T10:00:00Z',
+  changedAt,
+  ...more,
 });
 const PAGES = {
   first: {
     items: [
-      artifact('Orbits of the inner planets', '2026-12-28T10:00:00Z'),
+      artifact('Orbits of the inner planets', '2026-12-28T10:00:00Z', {
+        folder: LEARNING,
+        versions: 12,
+      }),
       // It is 1 December in Brussels by then.
-      artifact('Loan calculator', '2026-11-30T23:30:00Z'),
+      artifact('Loan calculator', '2026-11-30T23:30:00Z', { folder: HOME }),
       artifact('A title of one word: Donaudampfschifffahrtsgesellschaft', '2026-11-30T09:00:00Z'),
     ],
     next: 'more',
   },
-  second: { items: [artifact('Tides', '2026-11-02T10:00:00Z')], next: null },
+  second: {
+    items: [artifact('Tides', '2026-11-02T10:00:00Z', { folder: LEARNING })],
+    next: null,
+  },
+};
+const OVERVIEW = {
+  folders: [
+    { ...HOME, artifacts: 1 },
+    { ...LEARNING, artifacts: 2 },
+  ],
+  artifacts: 4,
+  inNoFolder: 1,
+  used: 420_000,
 };
 
 /** Answers the list with artifacts of fixed days, because the image adds them today. */
-async function fillList(page: Page): Promise<void> {
-  await page.route('**/api/artifacts?*', (route) => route.fulfill({ json: PAGES.second }));
-  await page.route('**/api/artifacts', (route) => route.fulfill({ json: PAGES.first }));
+async function fillList(page: Page, overview = OVERVIEW): Promise<void> {
+  await page.route('**/api/overview', (route) => route.fulfill({ json: overview }));
+  await page.route(/\/api\/artifacts(\?|$)/, (route) => {
+    const asked = new URL(route.request().url()).searchParams;
+    const [folder, q] = [asked.get('folder'), asked.get('q')?.toLowerCase()];
+    if (!folder && !q) {
+      return route.fulfill({ json: asked.has('after') ? PAGES.second : PAGES.first });
+    }
+    const items = [...PAGES.first.items, ...PAGES.second.items].filter(
+      (one) =>
+        (!folder || (one.folder?.id ?? 'none') === folder) &&
+        (!q || one.title.toLowerCase().includes(q)),
+    );
+    return route.fulfill({ json: { items, next: null } });
+  });
 }
 
 const titles = (page: Page, month: string) =>
   page.getByRole('region', { name: month }).getByRole('link');
+
+/** Opens a folder as this window lets someone do it. */
+async function openFolder(page: Page, name: string): Promise<void> {
+  const choice = page.getByRole('combobox', { name: 'Folder' });
+  const links = page.getByRole('navigation', { name: 'Folders' });
+  await expect(choice.or(links)).toBeVisible();
+  if (await links.isVisible()) return links.getByRole('link', { name }).click();
+  const option = choice.getByRole('option', { name });
+  await choice.selectOption(await option.getAttribute('value'));
+}
 
 /**
  * Makes the page throw while React draws the list, until `mended` is set. No answer of the
@@ -61,6 +105,15 @@ const states = [
       await fillList(page);
       await page.goto('/');
       await expect(titles(page, 'December 2026')).toHaveCount(2);
+    },
+  },
+  {
+    name: 'a search without results in a nearly full app',
+    open: async (page: Page) => {
+      await fillList(page, { ...OVERVIEW, used: 99_000_000 });
+      await page.goto('/?q=Donaudampfschifffahrtselektrizitaetenhauptbetriebswerk');
+      await expect(page.getByText('Nothing with')).toBeVisible();
+      await expect(page.getByText('nearly full')).toBeVisible();
     },
   },
   {
@@ -114,16 +167,102 @@ const states = [
   },
 ];
 
-test('lists the artifacts under the month in which they were added', async ({ page }) => {
+test('lists the artifacts under the month in which they changed', async ({ page }) => {
   await fillList(page);
   await page.goto('/');
 
-  await expect(titles(page, 'December 2026')).toHaveText([/^Orbits.*28 Dec$/, /^Loan.*1 Dec$/]);
+  await expect(titles(page, 'December 2026')).toHaveText([
+    /^Orbits.*Learning.*12 versions.*28 Dec$/,
+    /^Loan.*Home.*1 Dec$/,
+  ]);
   await expect(titles(page, 'November 2026')).toHaveText([/^A title.*30 Nov$/]);
 
-  await page.getByRole('button', { name: 'Show older ones' }).click();
+  await page.getByRole('button', { name: 'Show more' }).click();
   await expect(titles(page, 'November 2026')).toHaveText([/^A title/, /^Tides.*2 Nov$/]);
-  await expect(page.getByRole('button', { name: 'Show older ones' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Show more' })).toBeHidden();
+  await expect(page.getByText('0.5 of 100 MB')).toBeVisible();
+  await expect(page.getByText('nearly full')).toBeHidden();
+});
+
+test('opens a folder, looks in its titles, and goes back step by step', async ({ page }) => {
+  await fillList(page);
+  await page.goto('/');
+  await openFolder(page, 'Learning');
+  await expect(page).toHaveTitle('Learning · Artifacts');
+  await expect(titles(page, 'December 2026')).toHaveText([/^Orbits/]);
+
+  const search = page.getByRole('searchbox', { name: 'Search in Learning' });
+  await search.pressSequentially('tid', { delay: 30 });
+  await expect(titles(page, 'December 2026')).toHaveCount(0);
+  await expect(titles(page, 'November 2026')).toHaveText([/^Tides/]);
+  await expect(page.getByText('1 found')).toBeAttached();
+  await expect(search).toBeFocused();
+  // The address holds both, so a reload shows the same.
+  await page.reload();
+  await expect(search).toHaveValue('tid');
+  await expect(titles(page, 'November 2026')).toHaveText([/^Tides/]);
+
+  await search.fill('nothing like it');
+  await expect(page.getByText('Nothing with “nothing like it” in its title.')).toBeVisible();
+
+  await page.goBack();
+  await expect(search).toHaveValue('');
+  await expect(titles(page, 'December 2026')).toHaveText([/^Orbits/]);
+  await page.goBack();
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
+});
+
+test('clears a search in one step of the history', async ({ page }) => {
+  await fillList(page);
+  await page.goto('/nothing-here');
+  await page.getByRole('link', { name: 'Back to the start' }).click();
+  const search = page.getByRole('searchbox');
+  for (const words of ['loan', '', 'tides']) {
+    await search.fill(words);
+    await expect(page).toHaveURL(words ? `/?q=${words}` : '/');
+  }
+  await page.goBack();
+  await expect(page).toHaveURL('/');
+  await page.goBack();
+  await expect(page).toHaveURL('/nothing-here');
+});
+
+test('asks for the folders again when they did not come', async ({ page }) => {
+  await fillList(page);
+  let failing = true;
+  await page.route('**/api/overview', (route) =>
+    failing ? route.fulfill({ status: 500 }) : route.fallback(),
+  );
+  await page.goto('/');
+  const again = page.getByRole('button', { name: 'Ask for the folders' });
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
+  await again.press('Enter');
+  await expect(again).toBeDisabled();
+  await expect(again).toBeEnabled();
+  await expect(again).toBeFocused();
+
+  failing = false;
+  await again.press('Enter');
+  await expect(page.getByText('0.5 of 100 MB')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeFocused();
+});
+
+test('says that a folder in an old address is gone, and shows a list for a broken one', async ({
+  page,
+}) => {
+  await fillList(page);
+  await page.goto(`/?folder=${crypto.randomUUID()}`);
+  await page.getByRole('link', { name: 'Show all artifacts' }).click();
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
+
+  await page.goto('/?folder=broken');
+  await expect(titles(page, 'December 2026')).toHaveCount(2);
+});
+
+test('warns while there is still some room', async ({ page }) => {
+  await fillList(page, { ...OVERVIEW, used: 80_100_000 });
+  await page.goto('/');
+  await expect(page.getByText('81 of 100 MB · nearly full')).toBeVisible();
 });
 
 test('opens an artifact from the list, and goes back', async ({ page, request }) => {
@@ -211,7 +350,6 @@ test('shows an error when the API fails, and the list after a retry', async ({ p
   failing = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(titles(page, 'December 2026')).toHaveCount(2);
-  await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeFocused();
 });
 
 test('tells when an answer breaks the contract, and asks once', async ({ page }) => {
@@ -291,7 +429,8 @@ for (const state of states) {
     });
   }
 
-  test(`does not scroll sideways in ${state.name}`, async ({ page }) => {
+  test(`does not scroll sideways in ${state.name}, also at 320 px`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
     await state.open(page);
 
     const overflow = await page.evaluate(

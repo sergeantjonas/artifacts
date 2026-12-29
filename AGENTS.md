@@ -8,7 +8,8 @@ What is unusual here. The README has the commands and the layout.
 - **Never add a `GET` that changes something.** A new tab from an artifact reaches every
   `GET` of the app with the password.
 - **Every query on `artifacts` leaves out what has `removed_at`.** What shows is the version
-  with the highest number: join it with `newestOf()`.
+  with the highest number: join it with `newestOf()`. What is in a removed folder counts as
+  being in none, and keeps its `folder_id`.
 - **A file only comes in through `keep()`,** and is only read from `files`. What changes
   versions or files calls `takeTurn()` first, at the start of its transaction.
 - **A query on `files` names its columns,** because `bytes` is up to 5 MB.
@@ -64,8 +65,8 @@ What is unusual here. The README has the commands and the layout.
   Colours, fonts and corners come from the look, with classes such as `bg-card` and
   `text-muted-foreground`: write none of your own in a component. Each colour has
   both of its values in `light-dark()`.
-- **Buttons, fields, dialogs, messages, rows that open and the switch for light and dark
-  come from `@vyoh/ui`.** Its README has the list. For another look, set a
+- **Buttons, fields, dialogs, messages, rows that open, the end of a list and the switch
+  for light and dark come from `@vyoh/ui`.** Its README has the list. For another look, set a
   token in `look.css` first, and otherwise write a rule on the class of the part in
   `styles.css`. Make a part of your own only when neither is enough. A component that
   is copied from shadcn takes on the look by itself.
