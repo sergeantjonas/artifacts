@@ -12,6 +12,10 @@ export const versionSchema = z.object({
   size: z.number(),
   /** What it changes, in the words of whoever sent it. */
   note: z.nullable(z.string()),
+  /** The name of the key that it came with. Null when the owner did it in the app. */
+  key: z.nullable(z.string()),
+  /** The project, in the words of the program that sent it. */
+  origin: z.nullable(z.string()),
   createdAt: z.iso.datetime(),
   /** How many other versions have the same file, and go along when this one goes for good. */
   alikeHere: z.number(),

@@ -17,6 +17,7 @@ import {
 } from '../contract/artifacts.ts';
 import { type Folder, folderNameSchema, folderSchema } from '../contract/folders.ts';
 import { titleOf, titleSchema, UNTITLED, whatIsWrong } from '../contract/page.ts';
+import { secretsIn } from '../contract/secrets.ts';
 import { FolderField, NEW_FOLDER } from './folder-field.tsx';
 import { FORM_TEXTS } from './form-texts.ts';
 import { dayChanged, fileSize, megabytes } from './format.ts';
@@ -102,6 +103,8 @@ export function Add({ dropped, folders, folder, to, onAdded, onClose }: Props) {
   const [ids] = useState(() => ({ artifact: crypto.randomUUID(), folder: crypto.randomUUID() }));
   const [file, setFile] = useState<File>();
   const [problem, setProblem] = useState<string>();
+  /** What looks like a secret in it. Only the owner can tell whether it is one. */
+  const [secrets, setSecrets] = useState<readonly string[]>([]);
   /** The artifact that gets a new version. */
   const [target, setTarget] = useState(to);
   const [isAsking, setAsking] = useState(false);
@@ -166,12 +169,14 @@ export function Add({ dropped, folders, folder, to, onAdded, onClose }: Props) {
   const take = async (next: File | undefined) => {
     setFile(next);
     setProblem(undefined);
+    setSecrets([]);
     ownTitle.current = '';
     if (!next) return;
     const { bytes, problem: wrong } = await read(next);
     // Another one can have come meanwhile.
     if (fileInput.current?.files?.[0] !== next) return;
     setProblem(wrong);
+    setSecrets(wrong ? [] : secretsIn(bytes));
     ownTitle.current = wrong ? '' : titleOf(bytes);
     if (wrong || isTyped.current || !titleInput.current) return;
     titleInput.current.value = ownTitle.current;
@@ -251,7 +256,13 @@ export function Add({ dropped, folders, folder, to, onAdded, onClose }: Props) {
             name={form.field('name')}
           />
           {/* One button for both, so it keeps the focus. Empty it takes no room of its own. */}
-          <div role="status" className="empty:-mt-4">
+          <div role="status" className="flex flex-col gap-3 empty:-mt-4">
+            {secrets.length > 0 && (
+              <p className="border-l-2 border-warning pl-3 text-sm break-words">
+                This page seems to hold {secrets.join(', and ')}. It stays in every backup, so take
+                a secret out before you add it.
+              </p>
+            )}
             {(target || same) && (
               <p className="border-l-2 border-warning pl-3 text-sm break-words">
                 {target

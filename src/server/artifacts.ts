@@ -26,7 +26,7 @@ const { size, hash } = schema.files;
 const { folders } = schema;
 const isThere = isNull(table.removedAt);
 /** For a join, so that what is in a removed folder is in none. */
-const itsFolder = and(eq(folders.id, table.folderId), isNull(folders.removedAt));
+export const itsFolder = and(eq(folders.id, table.folderId), isNull(folders.removedAt));
 
 const columnsOf = (db: Database<typeof schema>, newest: ReturnType<typeof newestOf>) => ({
   id,
@@ -54,7 +54,7 @@ function inFolder(which: string | undefined) {
 }
 
 /** What someone typed is looked for as it is, also a `%`. */
-const withWords = (q: string | undefined) =>
+export const withWords = (q: string | undefined) =>
   q ? ilike(table.title, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined;
 
 const withTitle = (title: string | undefined) =>

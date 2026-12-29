@@ -5,7 +5,7 @@ import { tell } from '@vyoh/ui/message';
 import { isRemovedSchema } from '../contract/removed.ts';
 
 /** What is old after anything that changes, removes or takes back. */
-export const CHANGES = ['/api/artifacts', '/api/overview', '/api/removed'] as const;
+export const CHANGES = ['/api/artifacts', '/api/overview', '/api/removed', '/api/keys'] as const;
 
 /**
  * After a refusal the server knows something that this page does not, such as that another

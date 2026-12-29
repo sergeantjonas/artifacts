@@ -3,11 +3,13 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
 } from '@tanstack/react-router';
 import { Messages } from '@vyoh/ui/message';
 import { ArtifactPage, artifactQuery, versionOf, versionQuery } from './artifact.tsx';
 import { Broken, NotFound, Waiting } from './instead.tsx';
+import { cameInQuery, keysQuery } from './key-queries.ts';
 import { ListPage, listQuery, overviewQuery, searchOf } from './list.tsx';
 import { RemovedPage, removedFoldersQuery, removedQuery } from './removed.tsx';
 
@@ -57,9 +59,27 @@ const removedRoute = createRoute({
   component: RemovedPage,
 });
 
+// Few visits get to the keys, so the others do not load their pages.
+const keysRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/keys',
+  loader: ({ context }) => void context.queryClient.prefetchQuery(keysQuery),
+  component: lazyRouteComponent(() => import('./keys.tsx'), 'KeysPage'),
+});
+
+const keyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/keys/$id',
+  loader: ({ context, params: { id } }) => {
+    void context.queryClient.prefetchQuery(keysQuery);
+    void context.queryClient.prefetchInfiniteQuery(cameInQuery(id));
+  },
+  component: lazyRouteComponent(() => import('./key.tsx'), 'KeyPage'),
+});
+
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({
-    routeTree: rootRoute.addChildren([listRoute, artifactRoute, removedRoute]),
+    routeTree: rootRoute.addChildren([listRoute, artifactRoute, removedRoute, keysRoute, keyRoute]),
     context: { queryClient },
     // Asks for what a page needs once the mouse is on its link. How long an answer stays
     // good is for the query client alone, so the router keeps none itself.

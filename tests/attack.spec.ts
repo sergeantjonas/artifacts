@@ -154,6 +154,31 @@ const attacks: Attack[] = [
       (await request.get(`/api/artifacts/${victim}/versions/2`)).status() === 404,
   },
   {
+    // It would open the app to someone elsewhere, for as long as nobody looks at the keys.
+    name: 'makes a key',
+    script: `fetch('/api/keys/' + VICTIM, { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Slipped in', hash: VICTIM.replaceAll('-', '').repeat(2) }) });`,
+    succeeded: async ({ request, victim }) => {
+      const { items } = await (await request.get('/api/keys')).json();
+      return items.some(({ id }: { id: string }) => id === victim);
+    },
+  },
+  {
+    name: 'ends a key',
+    before: ({ request, victim }) =>
+      request.put(`/api/keys/${victim}`, {
+        data: { name: 'Of the owner', hash: victim.replaceAll('-', '').repeat(2) },
+      }),
+    script: `fetch('/api/keys/' + VICTIM + '/ended', { method: 'PUT', credentials: 'include' });`,
+    succeeded: async ({ request, victim }) => {
+      const { items } = await (await request.get('/api/keys')).json();
+      return items.some(
+        ({ id, endedAt }: { id: string; endedAt: string | null }) => id === victim && endedAt,
+      );
+    },
+  },
+  {
     // The browser does not ask the server first for this one, so it gets furthest.
     name: 'sends a POST without a body',
     script: `fetch('/api/attacked', { method: 'POST', mode: 'no-cors', credentials: 'include' });`,

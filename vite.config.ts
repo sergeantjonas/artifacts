@@ -15,8 +15,9 @@ export default defineConfig({
       output: {
         // The libraries are nearly all of the page and change far less often. In a
         // file of their own they stay in the browser's cache when the page changes.
-        // `entriesAware` keeps the libraries of a page that loads later out of it.
-        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/, entriesAware: true }] },
+        // The pages of the keys load later, and use none that the first page does not have.
+        // With `entriesAware` that split this file in two, which made the first visit larger.
+        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules/ }] },
       },
     },
   },

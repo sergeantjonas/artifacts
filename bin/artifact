@@ -1,0 +1,181 @@
+#!/bin/bash
+# Stores a page in the home for artifacts, and finds what is there.
+#
+#   artifact put page.html [--id ID] [--folder NAME] [--note TEXT]
+#   artifact list [words]
+#   artifact get ID > page.html
+#   artifact key            asks for the key, and puts it in the keychain of this Mac
+#
+# `put` prints the address. With --id, or the address of an artifact, that one gets a new
+# version. Nothing here removes, moves or renames: that is for the app.
+set -euo pipefail
+
+SITE=${ARTIFACTS_SITE:-https://artifacts.vyoh.gg}
+# The app on this machine has a key of its own, so the real one never goes there.
+ITEM=${SITE#*://}
+stop() { echo "artifact: $*" >&2; exit 1; }
+
+# The key goes along with every request, so it may only go to the app itself, or to this
+# machine while someone works on it.
+case "$SITE" in
+  https://artifacts.vyoh.gg) ONLY='=https' ;;
+  http://127.0.0.1:*[!0-9]* | http://localhost:*[!0-9]*) stop "$SITE is not an address of the app." ;;
+  http://127.0.0.1:[0-9]* | http://localhost:[0-9]*) ONLY='=http' ;;
+  *) stop "$SITE is not an address of the app." ;;
+esac
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+# ask <curl arguments>: the answer is in $WORK/answer. The key goes to curl through a pipe, so
+# it is in no list of processes, no file and no address. No redirect is followed.
+ask() {
+  local key status failed pause said
+  key=$(security find-generic-password -s "$ITEM" -w 2>/dev/null) ||
+    stop 'there is no key in the keychain. The owner makes one in the app, under "Keys", and runs `artifact key`.'
+  case "$key" in *[!A-Za-z0-9_-]* | '') stop 'what is in the keychain is not a key of the app.' ;; esac
+  # Sending it again after a lost answer adds nothing twice. Not with curl's own `--retry`,
+  # which can end well after an answer that never came.
+  for pause in 2 5 ''; do
+    failed=0
+    status=$(printf 'header = "Authorization: Bearer %s"\n' "$key" |
+      curl --disable --noproxy "*" --config - --proto "$ONLY" --silent --show-error --connect-timeout 10 \
+        --max-time 120 --output "$WORK/answer" --write-out '%{http_code}' "$@") || failed=$?
+    case "$failed $status" in
+      '0 429' | '0 502' | '0 503' | '0 504') ;;
+      0\ *) break ;;
+      # Nobody is there, so asking again is no use.
+      6\ * | 7\ *) return 1 ;;
+    esac
+    [ -z "$pause" ] || sleep "$pause"
+  done
+  [ "$failed" = 0 ] || return 1
+  [ "$status" = 200 ] && return
+  said=$(jq -r '.message // .error // empty' "$WORK/answer" 2>/dev/null) || said=''
+  stop "${said:-the server answered $status.}"
+}
+
+encode() { jq -rn --arg text "$1" '$text | @uri'; }
+
+# An id by itself, or at the end of an address of the app.
+id_of() {
+  local id=${1#"$SITE/a/"}
+  id=$(printf '%s' "${id%%[?#]*}" | tr '[:upper:]' '[:lower:]')
+  [[ $id =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || stop "\"$1\" is not an id or an address of an artifact."
+  printf '%s' "$id"
+}
+
+# Work never goes there, and nothing there goes to work. When a check cannot be done, it
+# counts as work.
+refuse_folder() {
+  local classify=$HOME/.claude/bin/git-identities.sh list=$HOME/.claude/git-identities.conf kind
+  [ -r "$classify" ] || stop "$classify is missing, so nothing says that this is no work."
+  # The script calls everything personal without git, and without a whole line for work.
+  git --version >/dev/null 2>&1 || stop 'git does not work, so nothing says that this is no work.'
+  awk '!/^[[:space:]]*#/ && NF >= 3 && $1 == "work" { found = 1 } END { exit !found }' "$list" 2>/dev/null ||
+    stop "$list names no work, so nothing says that this is no work."
+  # With one of these set, git looks at another repo than that of the folder.
+  kind=$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_CEILING_DIRECTORIES \
+    bash "$classify" classify "$1") || kind=unknown
+  [ "$kind" = personal ] || stop "$1 is ${kind%% *}, and this is only for personal work."
+}
+
+# On one line, with one space between words. In bytes, or a tool stops at one that is no UTF-8.
+one_line() {
+  LC_ALL=C tr '\r\n\t' '   ' |
+    LC_ALL=C sed -E -e 's/&(nbsp|#160|#[xX][aA]0);/ /g' -e $'s/\xc2\xa0/ /g' -e 's/ +/ /g'
+}
+
+# Looks for the words of work in $WORK/said and $WORK/page, also inside longer words.
+refuse_words() {
+  local words=$HOME/.claude/work/words.txt found=0
+  [ -r "$words" ] || stop "$words is missing, so nothing says that this is no work."
+  # An empty line would fit every page, and a space at the end of one would fit none.
+  LC_ALL=C tr -d '\r' <"$words" | LC_ALL=C sed -e $'1s/^\xef\xbb\xbf//' \
+    -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^$/d' >"$WORK/words" ||
+    stop "$words cannot be read, so nothing says that this is no work."
+  [ -s "$WORK/words" ] || stop "$words has no words in it, so nothing says that this is no work."
+  { one_line <"$WORK/said" && echo && one_line <"$WORK/page"; } >"$WORK/lines" ||
+    stop 'the look for words of work failed, so it does not go.'
+  LC_ALL=C grep -q -i -F -f "$WORK/words" "$WORK/said" "$WORK/page" "$WORK/lines" || found=$?
+  case "$found" in
+    0) stop "it names something of work (the list is $words)." ;;
+    1) ;;
+    *) stop 'the look for words of work failed, so it does not go.' ;;
+  esac
+}
+
+put() {
+  local file=${1:-} id='' folder='' note='' origin session target
+  [ -f "$file" ] || stop 'which file? For example: artifact put page.html'
+  shift
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || stop "what comes after $1?"
+    case "$1" in
+      --id) id=$(id_of "$2") ;;
+      --folder) folder=$2 ;;
+      --note) note=$2 ;;
+      *) stop "what is $1?" ;;
+    esac
+    shift 2
+  done
+  # The project is the repo that this runs in, or else the folder.
+  origin=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || origin=''
+  case "$origin" in */.git) origin=${origin%/.git} ;; *) origin=$PWD ;; esac
+  origin=$(basename "$origin")
+  session=${CLAUDE_CODE_SESSION_ID:-}
+
+  # One copy, so that what is sent is what was looked at. The real place of the file counts,
+  # and not that of a link to it.
+  target=$(realpath "$file")
+  cp "$target" "$WORK/page"
+  printf '%s\n' "$file" "$target" "$PWD" "$folder" "$note" "$origin" >"$WORK/said"
+  refuse_folder "$(dirname "$target")"
+  refuse_words
+
+  local along=(--header 'Content-Type: text/html' --header "Artifact-Origin: $(encode "$origin")")
+  [ -z "$session" ] || along+=(--header "Artifact-Session: $(encode "$session")")
+  [ -z "$folder" ] || along+=(--header "Artifact-Folder: $(encode "$folder")")
+  [ -z "$note" ] || along+=(--header "Artifact-Note: $(encode "$note")")
+  id=${id:-$(uuidgen | tr '[:upper:]' '[:lower:]')}
+  if ! ask "${along[@]}" --upload-file "$WORK/page" "$SITE/api/with-key/artifacts/$id/file"; then
+    stop "no answer came, so it may be there or not. Send it again with --id $id."
+  fi
+  jq -r --arg site "$SITE" \
+    '"\($site)/a/\(.id)\n\(.title), version \(.version)\(if .isNew then "" else ", the same page as before" end)"' \
+    "$WORK/answer"
+}
+
+list() {
+  ask --get --data-urlencode "q=$*" "$SITE/api/with-key/artifacts" || stop 'no answer came.'
+  jq -r '(.items[] | [.id, "v\(.version)", .changedAt[:10], .folder // "-", .title] | @tsv),
+    (if (.items | length) == 0 then "Nothing found." else empty end),
+    (if .next then "There are more. Look for words in the title." else empty end)' "$WORK/answer"
+}
+
+get() {
+  [ $# -eq 1 ] || stop 'which one? For example: artifact get ID > page.html'
+  local id
+  id=$(id_of "$1")
+  ask "$SITE/api/with-key/artifacts/$id/file" || stop 'no answer came.'
+  cat "$WORK/answer"
+}
+
+# `security` asks for the key itself, so it is in no history and no list of processes. It may
+# read the key later without asking, because it is the one that put it there.
+key() {
+  [ -t 0 ] || stop 'only the owner does this, in a terminal.'
+  echo 'Paste the key from the app. It does not show, and it is asked for twice.'
+  security add-generic-password -U -s "$ITEM" -a "$USER" -l 'Key of the home for artifacts' -w
+  ask --get --data-urlencode 'q=' "$SITE/api/with-key/artifacts" || stop 'the key is in the keychain, but no answer came from the app.'
+  echo 'The key works.'
+}
+
+case "${1:-}" in
+  put | list | get)
+    refuse_folder "$PWD"
+    "$@"
+    ;;
+  key) key ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

@@ -70,6 +70,12 @@ export function Versions({ id, open, shown, onClose, onAdd, onGone }: Props) {
                   <span className="block font-figures text-[0.8125rem] text-muted-foreground">
                     {minuteOf(version.createdAt)} · {fileSize(version.size)}
                   </span>
+                  {version.key && (
+                    <span className="block text-[0.8125rem] break-words text-muted-foreground">
+                      {version.key}
+                      {version.origin && `, in ${version.origin}`}
+                    </span>
+                  )}
                 </span>
               </Link>
               {version.number === open &&

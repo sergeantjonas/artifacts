@@ -76,6 +76,23 @@ export const keys = pgTable('keys', {
   endedAt: moment('ended_at'),
 });
 
+/**
+ * What a key added in the last 24 hours. Apart from `versions`, because removing one gives
+ * the key nothing back.
+ */
+export const keyAdditions = pgTable(
+  'key_additions',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    keyId: uuid('key_id')
+      .notNull()
+      .references(() => keys.id, { onDelete: 'cascade' }),
+    size: integer().notNull(),
+    addedAt: moment('added_at').notNull().defaultNow(),
+  },
+  ({ keyId, addedAt }) => [index().on(keyId, addedAt)],
+);
+
 /** The one with the highest number shows. Every artifact has one. */
 export const versions = pgTable(
   'versions',
@@ -89,14 +106,16 @@ export const versions = pgTable(
       .references(() => files.hash),
     /** Null when the owner did it in the app. */
     keyId: uuid('key_id').references(() => keys.id),
-    /** What the program says of itself: the project and the session. Nobody checks it. */
+    /** What the program says of itself: the project, and its session. Nobody checks these. */
     origin: text(),
+    session: text(),
     note: text(),
     createdAt: moment('created_at').notNull().defaultNow(),
   },
-  ({ artifactId, number, fileHash }) => [
+  ({ artifactId, number, fileHash, keyId, createdAt }) => [
     primaryKey({ columns: [artifactId, number] }),
     index().on(fileHash),
+    index().on(keyId, createdAt, artifactId, number).where(sql`${keyId} is not null`),
   ],
 );
 

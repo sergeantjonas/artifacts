@@ -11,9 +11,9 @@ What is unusual here. The README has the commands and the layout.
 - **Never add a `GET` that changes something.** A new tab from an artifact reaches every
   `GET` of the app with the password.
 - **Every query on `artifacts` leaves out what has `removed_at`,** but for those in
-  `src/server/removing.ts` and the count in `overview.ts`. What shows is the version
-  with the highest number: join it with `newestOf()`. What is in a removed folder counts as
-  being in none, and keeps its `folder_id`.
+  `src/server/removing.ts`, the count in `overview.ts` and what came in with a key. What shows
+  is the version with the highest number: join it with `newestOf()`. What is in a removed
+  folder counts as being in none, and keeps its `folder_id`.
 - **What the page and the server both check about a file** is in `src/contract/page.ts`, such
   as its title. The title and the folder that go along with a file are headers.
 - **The page makes the id of a new thing,** once per form. So what is sent again after a lost
@@ -27,6 +27,14 @@ What is unusual here. The README has the commands and the layout.
 - **A file only comes in through `keep()`,** and is only read from `files`. What changes
   versions or files calls `takeTurn()` first, at the start of its transaction.
 - **A query on `files` names its columns,** because `bytes` is up to 5 MB.
+- **`/api/with-key/` is open to everyone,** because nginx asks for no password there. So every
+  route in `src/server/with-key.ts` goes behind its hook, which looks at the key before the
+  body is read. None may remove, move, rename or go back, or a leaked key does what the owner
+  cannot undo. The rest of the app counts on the password, and never on a key.
+- **A key is only in the page that made it.** It is in no request, no log and no error, and the
+  server has its hash.
+- **`bin/artifact` runs in the bash 3.2 of a Mac,** and gives the key to the app alone. When a
+  check on work cannot be done, it refuses.
 - **No real artifact goes in the repo,** also not as an example in a test.
 - **Node comes from pnpm.** `package.json` pins it and pnpm downloads it. Run
   everything through `pnpm`: a bare `node` is the machine's own, which may be
@@ -43,7 +51,7 @@ What is unusual here. The README has the commands and the layout.
 - **The API lives under `/api`,** in every project. What is missing there gets a
   404 as JSON. Any other address gets the page, unless it looks like a file.
 - **Every route has a schema for its answer,** in `src/contract`, but for the page of an
-  artifact, which is HTML. A field that
+  artifact and the file that a key reads, which are HTML. A field that
   the schema does not have is left out of the answer without a word. Put routes
   in a plugin, as in `src/server/artifacts.ts`: the server refuses one that is added
   to the app directly.
