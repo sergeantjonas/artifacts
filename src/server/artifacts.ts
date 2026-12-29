@@ -14,8 +14,9 @@ import {
   PER_PAGE,
 } from '../contract/artifacts.ts';
 import { titleSchema } from '../contract/page.ts';
+import { showSchema } from '../contract/versions.ts';
 import * as schema from './db/schema.ts';
-import { keep, refuseGone } from './keep.ts';
+import { goBack, keep, refuseGone } from './keep.ts';
 import { newestOf } from './newest.ts';
 import { refuseOther } from './page/check.ts';
 
@@ -27,10 +28,11 @@ const isThere = isNull(table.removedAt);
 /** For a join, so that what is in a removed folder is in none. */
 const itsFolder = and(eq(folders.id, table.folderId), isNull(folders.removedAt));
 
-const columnsOf = (db: Database<typeof schema>) => ({
+const columnsOf = (db: Database<typeof schema>, newest: ReturnType<typeof newestOf>) => ({
   id,
   title: table.title,
   size,
+  version: newest.number,
   versions: db.$count(schema.versions, eq(schema.versions.artifactId, id)),
   folder: { id: folders.id, name: folders.name },
   createdAt,
@@ -90,7 +92,7 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
       const newest = newestOf(db);
       const { items, next } = await page.answer(
         db
-          .select({ ...columnsOf(db), cursor: page.cursor })
+          .select({ ...columnsOf(db, newest), cursor: page.cursor })
           .from(table)
           .innerJoinLateral(newest, sql`true`)
           .innerJoin(schema.files, eq(hash, newest.hash))
@@ -114,7 +116,7 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
   const one = async (which: string): Promise<Artifact> => {
     const newest = newestOf(db);
     const [row] = await db
-      .select(columnsOf(db))
+      .select(columnsOf(db, newest))
       .from(table)
       .innerJoinLateral(newest, sql`true`)
       .innerJoin(schema.files, eq(hash, newest.hash))
@@ -149,6 +151,16 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
             .where(and(eq(id, params.id), isThere));
         });
       }
+      return one(params.id);
+    },
+  );
+
+  // Shows an older version again, as one more version. Twice gives one.
+  app.put(
+    '/artifacts/:id/shown',
+    { schema: { params: artifactPathSchema, body: showSchema, response: { 200: artifactSchema } } },
+    async ({ params, body }) => {
+      await goBack(db, params.id, body);
       return one(params.id);
     },
   );

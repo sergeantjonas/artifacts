@@ -14,6 +14,8 @@ export const artifactSchema = z.object({
   title: z.string(),
   /** Of the file that shows, in bytes. */
   size: z.number(),
+  /** The number of the version that shows. */
+  version: z.number(),
   /** How many there are, with the one that shows. */
   versions: z.number(),
   folder: z.nullable(folderSchema),

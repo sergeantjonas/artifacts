@@ -21,6 +21,8 @@ type Attack = {
   /** Runs in the artifact, after `ELSEWHERE` and `VICTIM` are set. */
   script: string;
   succeeded: (world: World) => Promise<boolean> | boolean;
+  /** It runs in an older version of the artifact. */
+  older?: true;
   /** It tells through the title of the frame, which then has to stay as it was. */
   tells?: true;
 };
@@ -80,6 +82,15 @@ const attacks: Attack[] = [
       (await request.get(`/api/artifacts/${victim}`)).status() === 404,
   },
   {
+    name: 'shows an older version of another artifact again',
+    before: ({ request, victim }) =>
+      add(request, '<!doctype html><title>Victim, better</title>', victim),
+    script: `fetch('/api/artifacts/' + VICTIM + '/shown', { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json' }, body: '{"version":1,"newest":2}' });`,
+    succeeded: async ({ request, victim }) =>
+      (await (await request.get(`/api/artifacts/${victim}`)).json()).version === 3,
+  },
+  {
     name: 'removes a folder',
     before: ({ request, victim }) =>
       request.put(`/api/folders/${victim}`, { data: { name: victim } }),
@@ -122,6 +133,14 @@ const attacks: Attack[] = [
   },
   {
     name: 'reads what the API answers',
+    script: `fetch('/api/artifacts/' + VICTIM, { credentials: 'include' })
+      .then((answer) => answer.text()).then((text) => { document.title = 'read ' + text; });`,
+    succeeded: async (world) => (await told(world)).includes('Victim'),
+    tells: true,
+  },
+  {
+    name: 'reads what the API answers, from an older version',
+    older: true,
     script: `fetch('/api/artifacts/' + VICTIM, { credentials: 'include' })
       .then((answer) => answer.text()).then((text) => { document.title = 'read ' + text; });`,
     succeeded: async (world) => (await told(world)).includes('Victim'),
@@ -176,7 +195,7 @@ const attacks: Attack[] = [
   },
 ];
 
-for (const { name, before, script, succeeded, tells } of attacks) {
+for (const { name, before, script, succeeded, older, tells } of attacks) {
   for (const isGuarded of [false, true]) {
     test(`an artifact that ${name}: ${isGuarded ? 'stopped' : 'succeeds without protection'}`, async ({
       browser,
@@ -198,17 +217,19 @@ for (const { name, before, script, succeeded, tells } of attacks) {
             setTimeout(() => { console.log('attacking'); ${script} }, 200);
           </script>`,
         );
+        if (older) await add(request, '<!doctype html><title>Better</title>', id);
+        const address = `${front.address}/a/${id}${older ? '?version=1' : ''}`;
         const world = { page, request, front, elsewhere, victim };
 
         // Without this, an attack that never ran would count as stopped.
         const attacking = page.waitForEvent('console', (said) => said.text() === 'attacking');
-        await page.goto(`${front.address}/a/${id}`, { waitUntil: 'commit' });
+        await page.goto(address, { waitUntil: 'commit' });
         await attacking;
         if (isGuarded) {
           await page.waitForTimeout(1500);
           expect(await succeeded(world)).toBe(false);
           if (tells) expect(await told(world)).toBe('started');
-          expect(page.url()).toBe(`${front.address}/a/${id}`);
+          expect(page.url()).toBe(address);
         } else {
           await expect.poll(() => succeeded(world), { timeout: 10_000 }).toBe(true);
         }
