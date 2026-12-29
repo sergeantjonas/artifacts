@@ -17,9 +17,15 @@ curl --fail-with-body --user NAME --header 'content-type: text/html' \
 ```
 
 `NAME` is the one that nginx knows, and `curl` asks for the password. The id is made up here, so sending the same command again
-with that id gives the artifact another file. The title is the `<title>` in the file.
+with that id gives the artifact a new version. The title is the `<title>` in the file.
 
-- **One HTML file of 5 MB at most.** An artifact of more files does not work.
+- **One HTML file of 5 MB at most,** in UTF-8, that starts with `<!doctype html>` or
+  `<html>`. A comment may stand before that, in the first 64 kB. An artifact of more files
+  does not work.
+- **The newest version shows,** and the older ones stay. Nothing in the app shows those yet.
+  The same file twice in a row gives no new version.
+- **All files together are 100 MB at most,** with older versions and removed artifacts. A
+  content that is there more than once counts once.
 - **Scripts, styles and fonts** load from the hosts that claude.ai allows its artifacts.
   Data and pictures from elsewhere do not, and neither does `window.claude`.
 - **A link to another site** opens in a new tab.

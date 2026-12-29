@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
 import { Refusal, type Server } from '@vyoh/server';
 import { type Database, pageOf } from '@vyoh/server/database';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   type Artifact,
   artifactPathSchema,
@@ -11,11 +10,14 @@ import {
   MOST_BYTES,
 } from '../contract/artifacts.ts';
 import * as schema from './db/schema.ts';
-import { titleOf } from './page/title.ts';
+import { keep } from './keep.ts';
+import { newestOf } from './newest.ts';
+import { refuseOther } from './page/check.ts';
 
 const table = schema.artifacts;
 const { id, createdAt } = table;
-const columns = { id, title: table.title, size: table.size, createdAt };
+const { size, hash } = schema.files;
+const columns = { id, title: table.title, size, createdAt };
 const isThere = isNull(table.removedAt);
 
 const answer = (row: Omit<Artifact, 'createdAt'> & { createdAt: Date }): Artifact => ({
@@ -36,10 +38,13 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
       // In the order of the index in `schema.ts`.
       const newestFirst = { column: createdAt, descending: true };
       const page = pageOf([newestFirst, { column: id, descending: true }], 50, query.after);
+      const newest = newestOf(db);
       const { items, next } = await page.answer(
         db
           .select({ ...columns, cursor: page.cursor })
           .from(table)
+          .innerJoinLateral(newest, sql`true`)
+          .innerJoin(schema.files, eq(hash, newest.hash))
           .where(and(isThere, page.where))
           .orderBy(...page.orderBy)
           .limit(page.limit),
@@ -48,20 +53,25 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
     },
   );
 
+  const one = async (which: string): Promise<Artifact> => {
+    const newest = newestOf(db);
+    const [row] = await db
+      .select(columns)
+      .from(table)
+      .innerJoinLateral(newest, sql`true`)
+      .innerJoin(schema.files, eq(hash, newest.hash))
+      .where(and(eq(id, which), isThere));
+    if (!row) throw new Refusal(404, 'There is no such artifact.');
+    return answer(row);
+  };
+
   app.get(
     '/artifacts/:id',
     { schema: { params: artifactPathSchema, response: { 200: artifactSchema } } },
-    async ({ params }) => {
-      const [row] = await db
-        .select(columns)
-        .from(table)
-        .where(and(eq(id, params.id), isThere));
-      if (!row) throw new Refusal(404, 'There is no such artifact.');
-      return answer(row);
-    },
+    ({ params }) => one(params.id),
   );
 
-  // Makes the artifact, or gives one that is there another file and the title in it.
+  // Makes the artifact, or gives one that is there a new version. The older ones stay.
   app.put(
     '/artifacts/:id/file',
     {
@@ -70,20 +80,9 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
     },
     async ({ params, body }) => {
       if (!Buffer.isBuffer(body)) throw new Refusal(415, 'Send the page itself, as text/html.');
-      if (body.length === 0) throw new Refusal(400, 'This file is empty.');
-      const file = {
-        file: body,
-        title: titleOf(body),
-        size: body.length,
-        hash: createHash('sha256').update(body).digest('hex'),
-      };
-      const [row] = await db
-        .insert(table)
-        .values({ id: params.id, ...file })
-        .onConflictDoUpdate({ target: id, set: file, setWhere: isThere })
-        .returning(columns);
-      if (!row) throw new Refusal(409, 'This artifact was removed.');
-      return answer(row);
+      refuseOther(body);
+      await keep(db, params.id, body);
+      return one(params.id);
     },
   );
 };
