@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeEach, expect, test } from 'vitest';
-import { artifactSchema, artifactsSchema } from '../src/contract/artifacts.ts';
+import { artifactSchema, artifactsSchema, PER_PAGE } from '../src/contract/artifacts.ts';
 import { removedArtifactsSchema, removedFoldersSchema } from '../src/contract/removed.ts';
 import { buildApp } from '../src/server/app.ts';
 import { artifacts, files, folders, versions } from '../src/server/db/schema.ts';
@@ -108,6 +108,25 @@ test('takes back an artifact with all its versions, in the place where it was', 
   expect((await remove(crypto.randomUUID())).statusCode).toBe(404);
 });
 
+test('what was removed comes page by page, with the last one first', async () => {
+  const all = Array.from({ length: PER_PAGE + 1 }, (_, i) => ({
+    id: crypto.randomUUID(),
+    title: `Removed ${i}`,
+    removedAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+  }));
+  await db.insert(artifacts).values(all);
+  const first = removedArtifactsSchema.parse((await send('GET', '/api/removed')).json());
+  const after = encodeURIComponent(first.next ?? '');
+  const second = removedArtifactsSchema.parse(
+    (await send('GET', `/api/removed?after=${after}`)).json(),
+  );
+
+  expect(first.items).toHaveLength(PER_PAGE);
+  expect(second.next).toBeNull();
+  const titles = [...first.items, ...second.items].map(({ title }) => title);
+  expect(titles).toEqual(all.map(({ title }) => title).reverse());
+});
+
 test('a removed folder keeps what is in it, but for what was moved since', async () => {
   const home = await madeFolder('Home');
   const [stays, moves] = [await added('Stays'), await added('Moves')];
@@ -205,6 +224,7 @@ test('a new version and a removal at once lose neither', async () => {
     await remove(id, false);
 
     // It came in first, or it was refused. Refused, the page still has it.
+    // With a 404 it came in, and was removed before the answer.
     expect([200, 404, 409]).toContain(sent.statusCode);
     expect((await one(id)).versions).toBe(sent.statusCode === 409 ? 1 : 2);
   }

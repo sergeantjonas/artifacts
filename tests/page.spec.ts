@@ -264,6 +264,7 @@ test('warns while there is still some room', async ({ page }) => {
   await fillList(page, { ...OVERVIEW, used: 80_100_000 });
   await page.goto('/');
   await expect(page.getByText('81 of 100 MB')).toBeVisible();
+  await expect(page.getByText('nearly full')).toBeVisible();
 });
 
 test('opens an artifact from the list, and goes back', async ({ page, request }) => {

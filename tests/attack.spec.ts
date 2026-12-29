@@ -96,7 +96,7 @@ const attacks: Attack[] = [
     before: ({ request, victim }) =>
       request.put(`/api/artifacts/${victim}/removed`, { data: { removed: true } }),
     script: `fetch('/api/removed/' + VICTIM, { method: 'DELETE', credentials: 'include' });`,
-    // Taking back what is gone for good gives a 404.
+    // Removing what is gone for good gives a 404.
     succeeded: async ({ request, victim }) => {
       const data = { removed: true };
       return (await request.put(`/api/artifacts/${victim}/removed`, { data })).status() === 404;

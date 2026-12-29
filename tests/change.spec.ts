@@ -42,6 +42,9 @@ test('changes a title and moves to a new folder', async ({ page, request }) => {
   await dialog(page).getByLabel('Name of the new folder').fill(folder);
   await dialog(page).getByRole('button', { name: 'Save' }).click();
   await expect(dialog(page)).toBeHidden();
+  // Its row is gone, because the search was for the title from before.
+  await expect(row(page, title)).toBeHidden();
+  await expect(heading(page, 'Artifacts')).toBeFocused();
 
   await page.getByRole('searchbox').fill(next);
   await expect(row(page, next)).toContainText(folder);
@@ -112,8 +115,12 @@ test('a folder that goes while the form is open changes no choice', async ({ pag
   // Coming back to the tab asks for the folders again, once they are old.
   await page.clock.install();
   await page.clock.fastForward(120_000);
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await page.waitForTimeout(300);
+  const asked = page.waitForResponse('**/api/overview');
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true })),
+  );
+  const { folders } = await (await asked).json();
+  expect(folders.map((one: { id: string }) => one.id)).not.toContain(folder);
   await expect(dialog(page).getByLabel('Folder', { exact: true })).toHaveValue(folder);
 });
 
@@ -196,6 +203,36 @@ test('takes back what was removed, and removes for good after a question', async
 
   expect((await request.get(`/api/artifacts/${ids[0]}`)).status()).toBe(200);
   expect((await remove(request, String(ids[1]))).status()).toBe(404);
+});
+
+test('removes for good once, also when the answer gets lost, and Undo then says so once', async ({
+  page,
+  request,
+}) => {
+  const title = unique('Lost');
+  await add(request, html(title));
+  await page.goto('/');
+  await openChange(page, title);
+  await dialog(page).getByRole('button', { name: 'Remove' }).click();
+  await expect(message(page, 'Removed')).toBeVisible();
+  await page.getByRole('link', { name: /^\d+ removed$/ }).click();
+  await page.getByRole('button', { name: `Remove for good: ${title}` }).click();
+  await page.route('**/api/removed/*', async (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    await route.fetch();
+    return route.abort();
+  });
+  await dialog(page).getByRole('button', { name: 'Remove for good' }).click();
+  await expect(message(page, 'The server did not answer')).toBeVisible();
+  await page.unroute('**/api/removed/*');
+  await dialog(page).getByRole('button', { name: 'Remove for good' }).click();
+  await expect(message(page, 'is gone already')).toBeVisible();
+  await expect(dialog(page)).toBeHidden();
+
+  await message(page, 'Removed “').getByRole('button', { name: 'Undo' }).click();
+  const refused = message(page, 'It may be gone for good');
+  await expect(refused).toBeVisible();
+  await expect(refused.getByRole('button', { name: 'Undo' })).toBeHidden();
 });
 
 test('what another tab took back is not removed for good', async ({ page, request }) => {

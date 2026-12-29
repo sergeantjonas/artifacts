@@ -186,7 +186,9 @@ function ForGood({ artifact: { id, title }, onClose, onDone }: ForGoodProps) {
       const { freed } = await remove.mutateAsync();
       onDone(`Removed “${title}” for good, which gave ${fileSize(freed)} of room.`);
     } catch (error) {
-      tell(textOf(error));
+      // It went before, such as when only the answer got lost.
+      if (error instanceof Refused && error.status === 404) onDone(textOf(error));
+      else tell(textOf(error));
     }
   };
   return (

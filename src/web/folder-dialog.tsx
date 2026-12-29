@@ -69,6 +69,7 @@ export function BackUnderAnotherName({ folder, onClose, onDone }: BackProps) {
         body: { removed: false, name },
       }),
     meta: { changes: CHANGES },
+    onError: useStale(),
   });
   const form = useForm(folderNameSchema, {
     texts: FORM_TEXTS,

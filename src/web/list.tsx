@@ -58,8 +58,8 @@ export function ListPage() {
 
   const newFolder = () => setMakingFolder(true);
   const changeFolder = () => setChangingFolder(true);
-  /** What was removed goes with its button, so the focus needs another place. */
-  const isRemoved = () => {
+  /** What changed can leave the list with its button, so the focus needs another place. */
+  const toHeading = () => {
     flushSync(() => {
       setChanging(undefined);
       setChangingFolder(false);
@@ -159,7 +159,7 @@ export function ListPage() {
           artifact={changing}
           folders={overview.data?.folders}
           onClose={() => setChanging(undefined)}
-          onRemoved={isRemoved}
+          onGone={toHeading}
         />
       )}
       {isChangingFolder && openFolder && (
@@ -167,7 +167,7 @@ export function ListPage() {
           folder={openFolder}
           onClose={() => setChangingFolder(false)}
           onRemoved={() => {
-            isRemoved();
+            toHeading();
             void navigate({ search: {} });
           }}
         />

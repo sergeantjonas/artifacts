@@ -41,6 +41,9 @@ export function useRemoval(kind: 'artifacts' | 'folders', id: string, name: stri
       if (needsName) {
         const onClick = () => void router.navigate({ to: '/removed' });
         tell(textOf(error), { label: 'See what was removed', onClick });
+      } else if (error instanceof Refused) {
+        // Such as after it went for good. Asking again would say the same.
+        tell(textOf(error));
       } else tell(textOf(error), { label: 'Undo', onClick: undo });
     }
   };
