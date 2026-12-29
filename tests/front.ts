@@ -9,7 +9,7 @@ type Arrived = { method: string; path: string; withPassword: boolean };
 /**
  * Stands before the app and asks for a password, as nginx does on the server. With
  * `isGuarded: false` it takes away all that protects the app: the rules in the headers, what
- * tells the server where a change comes from, and the frame with its sandbox.
+ * tells the server where a request comes from, and the frame with its sandbox.
  */
 export async function startFront(app: string, { isGuarded }: { isGuarded: boolean }) {
   const arrived: Arrived[] = [];
@@ -31,8 +31,10 @@ export async function startFront(app: string, { isGuarded }: { isGuarded: boolea
 
     const { authorization: _, ...headers } = request.headers;
     if (!isGuarded) {
-      delete headers['sec-fetch-site'];
+      headers['sec-fetch-site'] = 'same-origin';
       delete headers.origin;
+      const shown = /^\/api\/artifacts\/([^/]+)\/.*page/.exec(url)?.[1];
+      if (shown) headers.referer = `${app}/a/${shown}`;
     }
     const passedOn = http.request(new URL(url, app), { method, headers }, (answer) => {
       const sent = { ...answer.headers };

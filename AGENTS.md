@@ -5,6 +5,9 @@ What is unusual here. The README has the commands and the layout.
 - **An artifact is code that may be hostile.** Read "How an artifact is kept apart" in the
   README before you change a header, the frame, or a route. A new way in or out gets an
   attack in `tests/attack.spec.ts`, which also has to succeed without the protection.
+- **The app's own `localStorage` holds that of the artifacts,** each item under `artifact:`,
+  the id and a `:`. Only `src/web/kept.ts` reads and writes those. An artifact never says
+  which artifact it is: the app knows that from the frame.
 - **Never add a `GET` that changes something.** A new tab from an artifact reaches every
   `GET` of the app with the password.
 - **Every query on `artifacts` leaves out what has `removed_at`,** but for those in

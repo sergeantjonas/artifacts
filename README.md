@@ -42,7 +42,11 @@ written as in an address (`%20` for a space), and `artifact-folder` with the id 
 - **Scripts, styles and fonts** load from the hosts that claude.ai allows its artifacts.
   Data and pictures from elsewhere do not, and neither does `window.claude`.
 - **A link to another site** opens in a new tab.
-- **What an artifact keeps in `localStorage`** is gone when its page closes.
+- **What an artifact keeps in `localStorage`** stays in that browser, up to about 500 kB. It
+  is in no backup, and no other browser has it. An older version sees it and changes nothing
+  of it. `sessionStorage` is gone when the page closes, and an artifact has no cookies and no
+  IndexedDB. `window.name` is in use for this, so one that names its frame itself loses that
+  name when it loads itself again.
 - **Real artifacts never go in this repo.** It is public, and those can be private.
 
 ## How an artifact is kept apart
@@ -58,6 +62,22 @@ with whatever it asks of the app. Four things stop that, and each alone is not e
    browser says which it is only over HTTPS, and Safari from 16.4 on.
 4. **`@vyoh/server` refuses a change** that a page of another site sends, and a page in a
    sandbox counts as one. So a `GET` may never change anything here.
+
+**What it keeps in the browser goes through the app,** because in its sandbox it has no
+storage. A script in front of it (`src/server/page/stand-in.js`) takes the place of
+`localStorage`:
+
+- **The app gives it what it kept,** in the name of its frame, and only its own. It never
+  gets to the storage of the app itself.
+- **It tells what changes in a message.** The app looks at which frame sent that, and not at
+  what it says, and keeps it for the artifact that it made that frame for
+  (`src/web/kept.ts`).
+- **An artifact could lead its frame to another one,** with a made-up name. So a name counts
+  only when the browser says that the page of that artifact in the app filled the frame
+  (`Sec-Fetch-Site` with `Referer`, because Firefox lets an artifact get past the first), or
+  when it has a mark that the server writes in the pages of that artifact alone. An artifact
+  that loads itself again has that mark. Without both, as in Safari before 16.4 or in a
+  browser that sends no `Referer`, nothing is kept.
 
 `tests/attack.spec.ts` attacks the app from an artifact, in the engines of Chrome, Safari
 and Firefox, and does each attack once without all this. Two ways out stay open: a new tab

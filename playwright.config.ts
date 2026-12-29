@@ -20,7 +20,7 @@ export default defineConfig({
     {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
-      testMatch: /(attack|add|change|versions)\.spec\.ts/,
+      testMatch: /(attack|add|change|kept|versions)\.spec\.ts/,
     },
   ],
 });

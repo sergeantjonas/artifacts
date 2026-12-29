@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { titleOf } from '../src/contract/page.ts';
 import { refuseOther } from '../src/server/page/check.ts';
-import { STAND_IN, withStandIn } from '../src/server/page/in-front.ts';
+import { standInFor, withStandIn } from '../src/server/page/in-front.ts';
 
 test.each([
   ['<title>Tides</title>', 'Tides'],
@@ -23,7 +23,9 @@ test.each([
   ['', '<html lang="en">'],
   ['', 'no page at all'],
 ])('the stand-in for storage goes between %j and %j', (before, after) => {
-  expect(withStandIn(Buffer.from(before + after)).toString()).toBe(before + STAND_IN + after);
+  const of = { mark: 'made-up', isFromApp: true };
+  const page = withStandIn(Buffer.from(before + after), of).toString();
+  expect(page).toBe(before + standInFor(of) + after);
 });
 
 test.each([

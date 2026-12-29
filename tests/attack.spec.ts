@@ -17,7 +17,7 @@ type World = {
 type Attack = {
   name: string;
   /** What the attack needs, before it starts. */
-  before?: (world: Pick<World, 'request' | 'victim'>) => Promise<unknown>;
+  before?: (world: Pick<World, 'page' | 'request' | 'front' | 'victim'>) => Promise<unknown>;
   /** Runs in the artifact, after `ELSEWHERE` and `VICTIM` are set. */
   script: string;
   succeeded: (world: World) => Promise<boolean> | boolean;
@@ -35,6 +35,34 @@ const told = async ({ page }: World) => {
   const frame = page.frames().find((one) => one.url().includes('/page'));
   return (await frame?.evaluate(() => document.title).catch(() => '')) ?? '';
 };
+
+/** Where the app keeps the `localStorage` of the victim, in this browser. */
+const SECRET = "'artifact:' + VICTIM + ':secret'";
+const keepSecret = async ({ page, front, victim }: Pick<World, 'page' | 'front' | 'victim'>) => {
+  await page.goto(front.address);
+  await page.evaluate(
+    (id) => localStorage.setItem(`artifact:${id}:secret`, 'of the victim'),
+    victim,
+  );
+};
+const secretOf = ({ page, victim }: World) =>
+  page.evaluate((id) => localStorage.getItem(`artifact:${id}:secret`), victim);
+
+/** Gives the victim a page that says what it finds in its storage. */
+const tellWhatItHas = ({ request, victim }: Pick<World, 'request' | 'victim'>) =>
+  add(
+    request,
+    `<!doctype html><title>x</title><script>
+      document.title = 'Victim has ' + localStorage.getItem('secret');</script>`,
+    victim,
+  );
+
+/** The script in front of an artifact names the frame when it leaves, so this comes after it. */
+const FORGE_NAME = `for (const moment of ['beforeunload', 'pagehide']) {
+  addEventListener(moment, () => {
+    window.name = JSON.stringify({ mark: 'a guess', items: [['secret', 'taken over']] });
+  });
+}`;
 
 const attacks: Attack[] = [
   {
@@ -165,6 +193,40 @@ const attacks: Attack[] = [
     tells: true,
   },
   {
+    name: 'reads what another artifact keeps in the browser',
+    before: keepSecret,
+    script: `document.title = 'read ' + parent.localStorage.getItem(${SECRET});`,
+    succeeded: async (world) => (await told(world)) === 'read of the victim',
+    tells: true,
+  },
+  {
+    name: 'changes what another artifact keeps in the browser',
+    before: keepSecret,
+    script: `const place = ${SECRET};
+      for (const key of ['secret', place]) {
+        parent.postMessage({ id: VICTIM, kept: [[key, 'taken over']] }, '*');
+      }
+      parent.localStorage.setItem(place, 'taken over');`,
+    succeeded: async (world) => (await secretOf(world)) === 'taken over',
+  },
+  {
+    // The name of the frame stays when it goes to another page, and the app gives in it what
+    // an artifact kept.
+    name: 'gives another artifact something that it never kept',
+    before: tellWhatItHas,
+    script: `${FORGE_NAME}
+      location.href = '/api/artifacts/' + VICTIM + '/page';`,
+    succeeded: async (world) => (await told(world)) === 'Victim has taken over',
+  },
+  {
+    name: 'gives another artifact something that it never kept, from the address of that one',
+    before: tellWhatItHas,
+    script: `${FORGE_NAME}
+      history.replaceState(null, '', '/api/artifacts/' + VICTIM + '/page');
+      location.reload();`,
+    succeeded: async (world) => (await told(world)) === 'Victim has taken over',
+  },
+  {
     name: 'shows the app in a frame of its own',
     script: `const frame = document.createElement('iframe'); frame.src = '/a/' + VICTIM;
       document.body.append(frame);`,
@@ -220,7 +282,7 @@ for (const { name, before, script, succeeded, older, tells } of attacks) {
       try {
         const page = await context.newPage();
         const victim = await add(request, '<!doctype html><title>Victim</title>');
-        await before?.({ request, victim });
+        await before?.({ page, request, front, victim });
         const id = await add(
           request,
           `<!doctype html><title>Attacker</title><body><script>
