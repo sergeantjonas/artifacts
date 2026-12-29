@@ -6,6 +6,7 @@ import pkg from '../../package.json' with { type: 'json' };
 import { artifactPage } from './artifact-page.ts';
 import { artifacts } from './artifacts.ts';
 import * as schema from './db/schema.ts';
+import { foldersRoutes } from './folders.ts';
 import { overview } from './overview.ts';
 import { guardOwnPages } from './policy.ts';
 
@@ -24,5 +25,6 @@ export function buildApp(options: AppOptions = {}): Server {
   app.register(artifacts(db), { prefix: '/api' });
   app.register(artifactPage(db), { prefix: '/api' });
   app.register(overview(db), { prefix: '/api' });
+  app.register(foldersRoutes(db), { prefix: '/api' });
   return app;
 }

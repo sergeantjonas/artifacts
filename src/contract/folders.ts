@@ -1,9 +1,15 @@
 import * as z from 'zod/mini';
+import { lineSchema } from './page.ts';
 
 /** All files together, with older versions and removed artifacts, in bytes. */
 export const MOST_TOGETHER = 100_000_000;
 
 export const folderSchema = z.object({ id: z.uuid(), name: z.string() });
+
+export const folderPathSchema = z.object({ id: z.uuid() });
+
+/** What `PUT /api/folders/:id` takes. */
+export const folderNameSchema = z.object({ name: lineSchema(60, 'Give it a name.') });
 
 export type Folder = z.infer<typeof folderSchema>;
 

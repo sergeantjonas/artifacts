@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
+import { titleOf } from '../src/contract/page.ts';
 import { refuseOther } from '../src/server/page/check.ts';
 import { STAND_IN, withStandIn } from '../src/server/page/in-front.ts';
-import { titleOf } from '../src/server/page/title.ts';
 
 test.each([
   ['<title>Tides</title>', 'Tides'],

@@ -5,10 +5,15 @@ Keeps my Claude artifacts, each in a sandbox of its own.
 For own use, without support. It has no licence.
 
 It shows a list of artifacts, and each one in a frame that cannot reach the app. Only the
-owner gets in, with the password that nginx asks for. There is no form yet, so a file comes
-in with `curl`.
+owner gets in, with the password that nginx asks for.
 
 ## Adding an artifact
+
+Drop a page anywhere on the list, or choose one with "Add". It gets the title that is in the
+file, unless you type one, and that one stays when a new file comes. For a title that is there
+already, the form offers to make the file a new version of that artifact.
+
+It also works from a terminal:
 
 ```sh
 curl --fail-with-body --user NAME --header 'content-type: text/html' \
@@ -17,7 +22,8 @@ curl --fail-with-body --user NAME --header 'content-type: text/html' \
 ```
 
 `NAME` is the one that nginx knows, and `curl` asks for the password. The id is made up here, so sending the same command again
-with that id gives the artifact a new version. The title is the `<title>` in the file.
+with that id gives the artifact a new version. Two headers can go along: `artifact-title`,
+written as in an address (`%20` for a space), and `artifact-folder` with the id of a folder.
 
 - **One HTML file of 5 MB at most,** in UTF-8, that starts with `<!doctype html>` or
   `<html>`. A comment may stand before that, in the first 64 kB. An artifact of more files

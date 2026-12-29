@@ -1,4 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
+import { Button } from '@vyoh/ui/button';
 import { NO_FOLDER } from '../contract/artifacts.ts';
 import type { Overview } from '../contract/folders.ts';
 
@@ -9,10 +10,13 @@ const choicesOf = ({ folders, artifacts, inNoFolder }: Overview) => [
   ...(folders.length > 0 ? [{ folder: NO_FOLDER, text: 'No folder', count: inNoFolder }] : []),
 ];
 
-type Props = { overview: Overview; open: string | undefined };
+type Props = { overview: Overview; open: string | undefined; onNew: () => void };
+
+/** In the choice on a phone, in the place of the id of a folder. */
+const NEW = 'new';
 
 /** The folders beside the list, where there is room for them. */
-export function FolderLinks({ overview, open }: Props) {
+export function FolderLinks({ overview, open, onNew }: Props) {
   return (
     <nav aria-label="Folders">
       <ul>
@@ -32,23 +36,26 @@ export function FolderLinks({ overview, open }: Props) {
           </li>
         ))}
       </ul>
+      <Button variant="quiet" className="mt-2 -ml-3" onClick={onNew}>
+        New folder…
+      </Button>
     </nav>
   );
 }
 
 /** The same on a phone. */
-export function FolderChoice({ overview, open }: Props) {
+export function FolderChoice({ overview, open, onNew }: Props) {
   const navigate = useNavigate();
   const choices = choicesOf(overview);
   const isThere = choices.some(({ folder }) => folder === open);
-  if (choices.length === 1 && isThere) return null;
   return (
     <select
       aria-label="Folder"
       className="ui-input ui-select w-36 min-w-0 shrink-0 md:hidden"
       value={open ?? ''}
+      // It stays at the open folder until the address says another one.
       onChange={({ target: { value } }) =>
-        navigate({ to: '/', search: value ? { folder: value } : {} })
+        value === NEW ? onNew() : navigate({ to: '/', search: value ? { folder: value } : {} })
       }
     >
       {!isThere && <option value={open}>Not there</option>}
@@ -57,6 +64,7 @@ export function FolderChoice({ overview, open }: Props) {
           {text}, {count}
         </option>
       ))}
+      <option value={NEW}>New folder…</option>
     </select>
   );
 }

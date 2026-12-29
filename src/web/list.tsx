@@ -4,10 +4,13 @@ import { Refused } from '@vyoh/server/page';
 import { from, pagesOf } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
 import { ListEnd } from '@vyoh/ui/list-end';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import * as z from 'zod/mini';
 import { type Artifact, artifactsSchema, NO_FOLDER, PER_PAGE } from '../contract/artifacts.ts';
 import { MOST_TOGETHER, type Overview, overviewSchema } from '../contract/folders.ts';
+import { Add } from './add.tsx';
+import { Drop } from './drop.tsx';
+import { NewFolder } from './folder-dialog.tsx';
 import { FolderChoice, FolderLinks } from './folders.tsx';
 import { byMonth, dayInMonth, megabytes } from './format.ts';
 import { Search } from './search.tsx';
@@ -42,8 +45,12 @@ export function ListPage() {
   const overview = useQuery(overviewQuery);
   const heading = useRef<HTMLHeadingElement>(null);
   const name = overview.data?.folders.find(({ id }) => id === folder)?.name;
+  const [adding, setAdding] = useState<{ file?: File }>();
+  const [isMakingFolder, setMakingFolder] = useState(false);
+  const navigate = route.useNavigate();
   useTitle(name ? `${name} · Artifacts` : 'Artifacts');
 
+  const newFolder = () => setMakingFolder(true);
   // The button goes when the folders come, so the focus needs another place.
   const askAgain = async () => {
     if ((await overview.refetch()).isSuccess) heading.current?.focus();
@@ -51,21 +58,28 @@ export function ListPage() {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-10">
-      <h1
-        ref={heading}
-        tabIndex={-1}
-        className="text-3xl font-semibold tracking-tight outline-none"
-      >
-        Artifacts
-      </h1>
+      <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="text-3xl font-semibold tracking-tight outline-none"
+        >
+          Artifacts
+        </h1>
+        <Button onClick={() => setAdding({})}>Add</Button>
+      </header>
       <div className="mt-6 gap-10 md:grid md:grid-cols-[12rem_minmax(0,1fr)]">
         <div className="max-md:hidden">
-          {overview.data && <FolderLinks overview={overview.data} open={folder} />}
+          {overview.data && (
+            <FolderLinks overview={overview.data} open={folder} onNew={newFolder} />
+          )}
         </div>
         <div className="min-w-0">
           <div className="flex gap-2.5">
             <Search key={folder} q={q} label={searchLabel(folder, name)} />
-            {overview.data && <FolderChoice overview={overview.data} open={folder} />}
+            {overview.data && (
+              <FolderChoice overview={overview.data} open={folder} onNew={newFolder} />
+            )}
           </div>
           <p role="status" className="ui-only-read">
             {/* Below the list something else says how many more came. */}
@@ -110,6 +124,27 @@ export function ListPage() {
           )}
         </div>
       </div>
+      <Drop
+        text={`Drop the page to add it${name ? ` to ${name}` : ''}`}
+        onFile={(file) => setAdding({ file })}
+      />
+      {adding && (
+        <Add
+          dropped={adding.file}
+          folders={overview.data?.folders ?? []}
+          folder={folder}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
+      {isMakingFolder && (
+        <NewFolder
+          onClose={() => setMakingFolder(false)}
+          onDone={({ id }) => {
+            setMakingFolder(false);
+            return navigate({ search: { folder: id } });
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -143,7 +178,7 @@ function Nothing({ folder, q, isGone }: ListSearch & { isGone: boolean }) {
         ? `Nothing with “${q}” in its title.`
         : folder
           ? 'Nothing in here yet.'
-          : 'Nothing here yet. The README of the project says how to add the first one.'}
+          : 'Nothing here yet. Drop a page here, or choose one with “Add”.'}
     </p>
   );
 }

@@ -16,7 +16,11 @@ export default defineConfig({
     // WebKit is the engine of Safari, which is what an iPhone runs.
     { name: 'phone', use: { ...devices['iPhone 15'] } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    // What the sandbox stops differs from one engine to another.
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: 'attack.spec.ts' },
+    // What the sandbox stops, and how a file is dropped, differs from one engine to another.
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      testMatch: /(attack|add)\.spec\.ts/,
+    },
   ],
 });

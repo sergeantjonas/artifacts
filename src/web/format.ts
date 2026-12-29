@@ -1,4 +1,4 @@
-import { dates, en } from '@vyoh/server/dates';
+import { dates, en, size } from '@vyoh/server/dates';
 import type { Artifact } from '../contract/artifacts.ts';
 
 // Only the owner uses this, so it has their zone and not that of a browser.
@@ -26,6 +26,9 @@ export const dayChanged = ({ changedAt }: Changed) => day(dayOf(changedAt));
 
 /** Such as "28 Dec", under the heading of its month. */
 export const dayInMonth = ({ changedAt }: Changed) => day(dayOf(changedAt), { year: false });
+
+/** Such as "48.2 kB". */
+export const fileSize = (bytes: number) => size(bytes, en);
 
 /** The artifacts of each month, such as "December 2026", in the order that they have. */
 export function byMonth(artifacts: readonly Artifact[]): Map<string, Artifact[]> {
