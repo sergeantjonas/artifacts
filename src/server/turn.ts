@@ -2,7 +2,7 @@ import type { Database } from '@vyoh/server/database';
 import { sql } from 'drizzle-orm';
 import type * as schema from './db/schema.ts';
 
-type Transaction = Parameters<Parameters<Database<typeof schema>['transaction']>[0]>[0];
+export type Transaction = Parameters<Parameters<Database<typeof schema>['transaction']>[0]>[0];
 
 // Any number, as long as it is not that of `migrate` in `@vyoh/server`.
 const LOCK = 1;

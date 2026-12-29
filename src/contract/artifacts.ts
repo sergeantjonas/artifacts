@@ -1,8 +1,12 @@
 import * as z from 'zod/mini';
 import { folderSchema } from './folders.ts';
+import { titleSchema } from './page.ts';
 
 /** The most that one file may be, in bytes. nginx on the server stops at 8 MB. */
 export const MOST_BYTES = 5_000_000;
+
+/** For the artifacts that are in no folder, in the place of the id of one. */
+export const NO_FOLDER = 'none';
 
 /** What `GET /api/artifacts/:id` answers, and each item of the list. */
 export const artifactSchema = z.object({
@@ -22,8 +26,12 @@ export type Artifact = z.infer<typeof artifactSchema>;
 
 export const artifactPathSchema = z.object({ id: z.uuid() });
 
-/** For the artifacts that are in no folder, in the place of the id of one. */
-export const NO_FOLDER = 'none';
+/** What goes along with a file. In headers, because the file is the body. */
+export const fileHeadersSchema = z.object({
+  /** One that somebody typed, written with `encodeURIComponent`. A next file leaves it alone. */
+  'artifact-title': z.optional(z.string()),
+  'artifact-folder': z.optional(z.union([z.uuid(), z.literal(NO_FOLDER)])),
+});
 
 /** How many come at once in the list. */
 export const PER_PAGE = 50;
@@ -41,6 +49,8 @@ export const artifactsQuerySchema = z.object({
       z.refine((words) => !words.includes('\0')),
     ),
   ),
+  /** The whole title, with capitals or without. */
+  title: z.optional(titleSchema),
 });
 
 /** What `GET /api/artifacts` answers. */

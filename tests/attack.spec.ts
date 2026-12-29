@@ -43,6 +43,25 @@ const attacks: Attack[] = [
     },
   },
   {
+    name: 'adds an artifact with a title of its own',
+    script: `fetch('/api/artifacts/' + crypto.randomUUID() + '/file', { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'text/html', 'artifact-title': 'Slipped in ' + VICTIM },
+      body: '<!doctype html><title>x</title>' });`,
+    succeeded: async ({ request, victim }) => {
+      const { items } = await (await request.get(`/api/artifacts?q=${victim}`)).json();
+      return items.length > 0;
+    },
+  },
+  {
+    name: 'makes a folder',
+    script: `fetch('/api/folders/' + VICTIM, { method: 'PUT', credentials: 'include',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: VICTIM }) });`,
+    succeeded: async ({ request, victim }) => {
+      const { folders } = await (await request.get('/api/overview')).json();
+      return folders.some(({ name }: { name: string }) => name === victim);
+    },
+  },
+  {
     // The browser does not ask the server first for this one, so it gets furthest.
     name: 'sends a POST without a body',
     script: `fetch('/api/attacked', { method: 'POST', mode: 'no-cors', credentials: 'include' });`,

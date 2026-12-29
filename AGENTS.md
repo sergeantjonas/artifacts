@@ -10,6 +10,10 @@ What is unusual here. The README has the commands and the layout.
 - **Every query on `artifacts` leaves out what has `removed_at`.** What shows is the version
   with the highest number: join it with `newestOf()`. What is in a removed folder counts as
   being in none, and keeps its `folder_id`.
+- **What the page and the server both check about a file** is in `src/contract/page.ts`, such
+  as its title. The title and the folder that go along with a file are headers.
+- **The page makes the id of a new thing,** once per form. So what is sent again after a lost
+  answer is there once, and every `PUT` has to be harmless to send twice.
 - **A file only comes in through `keep()`,** and is only read from `files`. What changes
   versions or files calls `takeTurn()` first, at the start of its transaction.
 - **A query on `files` names its columns,** because `bytes` is up to 5 MB.

@@ -1,10 +1,22 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Outlet,
+} from '@tanstack/react-router';
+import { Messages } from '@vyoh/ui/message';
 import { ArtifactPage, artifactQuery } from './artifact.tsx';
 import { Broken, NotFound, Waiting } from './instead.tsx';
 import { ListPage, listQuery, overviewQuery, searchOf } from './list.tsx';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  component: () => (
+    <>
+      <Outlet />
+      <Messages close="Close" />
+    </>
+  ),
   notFoundComponent: NotFound,
 });
 
