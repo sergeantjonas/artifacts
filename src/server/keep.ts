@@ -2,14 +2,12 @@ import { createHash } from 'node:crypto';
 import { Refusal } from '@vyoh/server';
 import type { Database } from '@vyoh/server/database';
 import { desc, eq, sql } from 'drizzle-orm';
+import { MOST_TOGETHER } from '../contract/folders.ts';
 import * as schema from './db/schema.ts';
 import { titleOf } from './page/title.ts';
 import { takeTurn } from './turn.ts';
 
 const { artifacts, files, versions } = schema;
-
-/** All files together, with older versions and removed artifacts, in bytes. */
-const MOST_TOGETHER = 100_000_000;
 
 /** The one way in for a file: makes the artifact, or gives it one more version. */
 export async function keep(db: Database<typeof schema>, id: string, file: Buffer): Promise<void> {

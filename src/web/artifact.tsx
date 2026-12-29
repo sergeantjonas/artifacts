@@ -6,7 +6,7 @@ import { useRef } from 'react';
 import { artifactSchema } from '../contract/artifacts.ts';
 import { SANDBOX } from '../contract/sandbox.ts';
 import { Failed } from './failed.tsx';
-import { dayAdded } from './format.ts';
+import { dayChanged } from './format.ts';
 import { NotFound } from './instead.tsx';
 import { useTitle } from './title.ts';
 
@@ -54,10 +54,10 @@ export function ArtifactPage() {
         </h1>
         {data && (
           <time
-            dateTime={data.createdAt}
+            dateTime={data.changedAt}
             className="shrink-0 font-figures text-[0.8125rem] text-muted-foreground"
           >
-            {dayAdded(data)}
+            {dayChanged(data)}
           </time>
         )}
       </header>

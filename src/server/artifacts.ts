@@ -1,6 +1,6 @@
 import { Refusal, type Server } from '@vyoh/server';
 import { type Database, pageOf } from '@vyoh/server/database';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
 import {
   type Artifact,
   artifactPathSchema,
@@ -8,6 +8,8 @@ import {
   artifactsQuerySchema,
   artifactsSchema,
   MOST_BYTES,
+  NO_FOLDER,
+  PER_PAGE,
 } from '../contract/artifacts.ts';
 import * as schema from './db/schema.ts';
 import { keep } from './keep.ts';
@@ -15,15 +17,40 @@ import { newestOf } from './newest.ts';
 import { refuseOther } from './page/check.ts';
 
 const table = schema.artifacts;
-const { id, createdAt } = table;
+const { id, createdAt, changedAt } = table;
 const { size, hash } = schema.files;
-const columns = { id, title: table.title, size, createdAt };
+const { folders } = schema;
 const isThere = isNull(table.removedAt);
+/** For a join, so that what is in a removed folder is in none. */
+const itsFolder = and(eq(folders.id, table.folderId), isNull(folders.removedAt));
 
-const answer = (row: Omit<Artifact, 'createdAt'> & { createdAt: Date }): Artifact => ({
+const columnsOf = (db: Database<typeof schema>) => ({
+  id,
+  title: table.title,
+  size,
+  versions: db.$count(schema.versions, eq(schema.versions.artifactId, id)),
+  folder: { id: folders.id, name: folders.name },
+  createdAt,
+  changedAt,
+});
+
+type Row = Omit<Artifact, 'createdAt' | 'changedAt'> & { createdAt: Date; changedAt: Date };
+
+const answer = (row: Row): Artifact => ({
   ...row,
   createdAt: row.createdAt.toISOString(),
+  changedAt: row.changedAt.toISOString(),
 });
+
+function inFolder(which: string | undefined) {
+  if (which === undefined) return undefined;
+  if (which === NO_FOLDER) return isNull(folders.id);
+  return and(eq(table.folderId, which), isNotNull(folders.id));
+}
+
+/** What someone typed is looked for as it is, also a `%`. */
+const withWords = (q: string | undefined) =>
+  q ? ilike(table.title, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined;
 
 export const artifacts = (db: Database<typeof schema>) => async (app: Server) => {
   // The file is the body itself. Kept to this plugin, so no other route takes HTML.
@@ -35,17 +62,18 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
     '/artifacts',
     { schema: { querystring: artifactsQuerySchema, response: { 200: artifactsSchema } } },
     async ({ query }) => {
-      // In the order of the index in `schema.ts`.
-      const newestFirst = { column: createdAt, descending: true };
-      const page = pageOf([newestFirst, { column: id, descending: true }], 50, query.after);
+      // In the order of the indexes in `schema.ts`.
+      const newestFirst = { column: changedAt, descending: true };
+      const page = pageOf([newestFirst, { column: id, descending: true }], PER_PAGE, query.after);
       const newest = newestOf(db);
       const { items, next } = await page.answer(
         db
-          .select({ ...columns, cursor: page.cursor })
+          .select({ ...columnsOf(db), cursor: page.cursor })
           .from(table)
           .innerJoinLateral(newest, sql`true`)
           .innerJoin(schema.files, eq(hash, newest.hash))
-          .where(and(isThere, page.where))
+          .leftJoin(folders, itsFolder)
+          .where(and(isThere, inFolder(query.folder), withWords(query.q), page.where))
           .orderBy(...page.orderBy)
           .limit(page.limit),
       );
@@ -56,10 +84,11 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
   const one = async (which: string): Promise<Artifact> => {
     const newest = newestOf(db);
     const [row] = await db
-      .select(columns)
+      .select(columnsOf(db))
       .from(table)
       .innerJoinLateral(newest, sql`true`)
       .innerJoin(schema.files, eq(hash, newest.hash))
+      .leftJoin(folders, itsFolder)
       .where(and(eq(id, which), isThere));
     if (!row) throw new Refusal(404, 'There is no such artifact.');
     return answer(row);
