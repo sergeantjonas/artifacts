@@ -3,21 +3,20 @@ import { Link } from '@tanstack/react-router';
 import { ask, Refused } from '@vyoh/server/page';
 import { from, pagesOf } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
-import { Dialog } from '@vyoh/ui/dialog';
 import { ListEnd } from '@vyoh/ui/list-end';
-import { Messages, tell } from '@vyoh/ui/message';
+import { tell } from '@vyoh/ui/message';
 import { type ReactNode, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type * as z from 'zod/mini';
 import type { Folder } from '../contract/folders.ts';
 import {
-  freedSchema,
   isRemovedSchema,
   type removedArtifactSchema,
   removedArtifactsSchema,
   removedFoldersSchema,
 } from '../contract/removed.ts';
 import { BackUnderAnotherName } from './folder-dialog.tsx';
+import { ForGood } from './for-good.tsx';
 import { dayOfMoment, fileSize } from './format.ts';
 import { LIST_TEXTS } from './list-texts.ts';
 import { CHANGES, textOf, useStale } from './removal.ts';
@@ -156,7 +155,14 @@ export function RemovedPage() {
       )}
       <ListEnd className="mt-6" list={list} texts={LIST_TEXTS} />
       {leaving && (
-        <ForGood artifact={leaving} onClose={() => setLeaving(undefined)} onDone={isDone} />
+        <ForGood
+          address={`/api/removed/${leaving.id}`}
+          name={`“${leaving.title}”`}
+          onClose={() => setLeaving(undefined)}
+          onDone={isDone}
+        >
+          “{leaving.title}” goes with all its versions. Nothing brings it back.
+        </ForGood>
       )}
       {renaming && (
         <BackUnderAnotherName
@@ -166,43 +172,5 @@ export function RemovedPage() {
         />
       )}
     </main>
-  );
-}
-
-type ForGoodProps = {
-  artifact: RemovedArtifact;
-  onClose: () => void;
-  onDone: (text: string) => void;
-};
-
-function ForGood({ artifact: { id, title }, onClose, onDone }: ForGoodProps) {
-  const remove = useMutation({
-    mutationFn: () => ask(`/api/removed/${id}`, freedSchema, { method: 'DELETE' }),
-    meta: { changes: CHANGES },
-    onError: useStale(),
-  });
-  const go = async () => {
-    try {
-      const { freed } = await remove.mutateAsync();
-      onDone(`Removed “${title}” for good, which gave ${fileSize(freed)} of room.`);
-    } catch (error) {
-      // It went before, such as when only the answer got lost.
-      if (error instanceof Refused && error.status === 404) onDone(textOf(error));
-      else tell(textOf(error));
-    }
-  };
-  return (
-    <Dialog title="Remove for good?" open onClose={onClose}>
-      <p className="break-words">“{title}” goes with all its versions. Nothing brings it back.</p>
-      <div className="ui-dialog-buttons">
-        <Button variant="outline" onClick={onClose}>
-          Keep it
-        </Button>
-        <Button variant="danger" busy={remove.isPending} onClick={go}>
-          Remove for good
-        </Button>
-      </div>
-      <Messages close="Close" />
-    </Dialog>
   );
 }

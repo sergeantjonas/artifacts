@@ -198,6 +198,102 @@ test('the bar leads to the folder, changes the title, and removes', async ({ pag
   await expect(page).toHaveURL('/');
 });
 
+test('takes a new version in the panel, whatever its title', async ({ page, request }) => {
+  const title = unique('Plain');
+  const id = await addAll(request, title, 'one', 'two');
+  await page.goto(`/a/${id}?version=1`);
+  await page.getByRole('button', { name: 'Version 1' }).click();
+  await panel(page).getByRole('button', { name: 'New version' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a new version' });
+  await expect(dialog.getByText(`the newest version of “${title}”`)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Add it on its own' })).toBeHidden();
+  const file = (text: string) => ({
+    name: 'page.html',
+    mimeType: 'text/html',
+    buffer: Buffer.from(html(`${title}, better`, text)),
+  });
+  await dialog.locator('input[type=file]').setInputFiles(file('three'));
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+
+  await expect(message(page, `“${title}, better” has a new version.`)).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(`/a/${id}`);
+  await expect(inFrame(page, 'three')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Version 3' })).toBeVisible();
+  await expect(page.getByText('came in')).toBeHidden();
+
+  // By the keyboard, because Safari gives a button no focus at a click.
+  const start = panel(page).getByRole('button', { name: 'New version' });
+  await start.press('Enter');
+  await dialog.locator('input[type=file]').setInputFiles(file('three'));
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(message(page, 'showed this file already')).toBeVisible();
+  await expect(start).toBeFocused();
+  await start.press('Enter');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(start).toBeFocused();
+});
+
+test('takes a file that is dropped, and says when the artifact was gone', async ({
+  page,
+  request,
+}) => {
+  const title = unique('Dropped');
+  const id = await addAll(request, title, 'one', 'two');
+  await page.goto(`/a/${id}`);
+  await page.getByRole('button', { name: 'Version 2' }).click();
+  await panel(page).getByRole('button', { name: 'New version' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add a new version' });
+  await expect(dialog).toBeVisible();
+  await page.evaluate(
+    (text) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([text], 'dropped.html', { type: 'text/html' }));
+      document
+        .querySelector('dialog[open]')
+        ?.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    },
+    html(title, 'three'),
+  );
+  await expect(dialog.getByText('dropped.html')).toBeVisible();
+  const send = dialog.getByRole('button', { name: 'Add', exact: true });
+  await expect(send).toBeFocused();
+
+  await request.put(`/api/artifacts/${id}/removed`, { data: { removed: true } });
+  await request.delete(`/api/removed/${id}`);
+  await send.click();
+  await expect(message(page, 'was gone for good, so this is a new one')).toBeVisible();
+  await expect(inFrame(page, 'three')).toBeVisible();
+});
+
+test('removes a version for good after a question, but not what shows', async ({
+  page,
+  request,
+}) => {
+  const [title, old] = [unique('Room'), unique('old')];
+  const id = await addAll(request, title, old, 'two', old, 'two');
+  await page.goto(`/a/${id}?version=2`);
+  await page.getByRole('button', { name: 'Version 2' }).click();
+  await expect(panel(page).getByText('It stays, because this page still shows')).toBeVisible();
+  await panel(page).getByRole('link', { name: /^1/ }).click();
+  const forGood = panel(page).getByRole('button', { name: 'Remove for good' });
+  await forGood.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.getByText(/gives \d+ B of room\. 1 other version has the same page/),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Keep it' }).click();
+  await expect(forGood).toBeFocused();
+  await forGood.press('Enter');
+  await dialog.getByRole('button', { name: 'Remove for good' }).click();
+
+  await expect(message(page, 'Removed version 1 for good, which gave')).toBeVisible();
+  await expect(heading(page, title)).toBeFocused();
+  await expect(panel(page).getByRole('link')).toHaveText([/^4/, /^2/]);
+  await expect(page).toHaveURL(`/a/${id}`);
+  await expect(inFrame(page, 'two')).toBeVisible();
+});
+
 const LONG = 'A title of one word: Donaudampfschifffahrtselektrizitaetenhauptbetriebswerk';
 const states = [
   {
@@ -209,6 +305,25 @@ const states = [
       await page.getByRole('button', { name: 'Version 2' }).click();
       await expect(panel(page).getByRole('link')).toHaveCount(4);
       await expect(page.getByRole('button', { name: 'Go back to this one' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the question before a version goes',
+    open: async (page: Page) => {
+      const id = await addAll(page.request, unique(LONG), unique('one'), 'two');
+      await page.goto(`/a/${id}?version=1`);
+      await page.getByRole('button', { name: 'Version 1' }).click();
+      await panel(page).getByRole('button', { name: 'Remove for good' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+    },
+  },
+  {
+    name: 'the form for a new version',
+    open: async (page: Page) => {
+      await page.goto(`/a/${await addAll(page.request, unique(LONG), 'one')}`);
+      await page.getByRole('button', { name: 'Version 1' }).click();
+      await panel(page).getByRole('button', { name: 'New version' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
     },
   },
   {

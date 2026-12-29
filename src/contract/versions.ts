@@ -13,6 +13,11 @@ export const versionSchema = z.object({
   /** What it changes, in the words of whoever sent it. */
   note: z.nullable(z.string()),
   createdAt: z.iso.datetime(),
+  /** How many other versions have the same file, and go along when this one goes for good. */
+  alikeHere: z.number(),
+  alikeElsewhere: z.number(),
+  /** An artifact shows this file now, this one or another, so it cannot go. */
+  stays: z.boolean(),
 });
 
 export type Version = z.infer<typeof versionSchema>;

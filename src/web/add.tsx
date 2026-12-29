@@ -89,18 +89,21 @@ type Props = {
   /** Left out while they are still to come. */
   folders: readonly Folder[] | undefined;
   /** The one that is open. */
-  folder: string | undefined;
+  folder?: string | undefined;
+  /** The artifact that the file is for. Left out, it makes one, or finds one by its title. */
+  to?: Artifact;
+  onAdded?: (after: Artifact) => void;
   onClose: () => void;
 };
 
 /** Adds a file, as a new artifact or as a new version of one that has the same title. */
-export function Add({ dropped, folders, folder, onClose }: Props) {
+export function Add({ dropped, folders, folder, to, onAdded, onClose }: Props) {
   // Made once, so sending it again after a lost answer adds one artifact.
   const [ids] = useState(() => ({ artifact: crypto.randomUUID(), folder: crypto.randomUUID() }));
   const [file, setFile] = useState<File>();
   const [problem, setProblem] = useState<string>();
   /** The artifact that gets a new version. */
-  const [target, setTarget] = useState<Artifact>();
+  const [target, setTarget] = useState(to);
   const [isAsking, setAsking] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -113,7 +116,7 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
   const [title, setTitle] = useState('');
   const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(waiting.current), []);
-  const found = useQuery(sameTitle(title));
+  const found = useQuery(sameTitle(to ? '' : title));
   // Its own one is there already when only the answer got lost.
   const same = found.data?.items.find(({ id }) => id !== ids.artifact);
 
@@ -150,10 +153,12 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
     texts: FORM_TEXTS,
     send: add.mutateAsync,
     done(artifact) {
-      const { title, versions } = artifact;
+      const { title, version } = artifact;
       if (!target) tell(`Added “${title}”.`);
-      else if (versions > target.versions) tell(`“${title}” has a new version.`);
-      else tell(`“${title}” showed this file already.`);
+      else if (version > target.version) tell(`“${title}” has a new version.`);
+      else if (version === target.version) tell(`“${title}” showed this file already.`);
+      else tell(`“${title}” was gone for good, so this is a new one.`);
+      onAdded?.(artifact);
       onClose();
     },
   });
@@ -183,8 +188,9 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
     files.items.add(next);
     fileInput.current.files = files.files;
     sayChanged(fileInput.current);
-    // The file is there, so the title is what is left to look at.
-    titleInput.current?.focus();
+    // The file is there, so the title is what is left to look at, when it has one here.
+    const send = fileInput.current.form?.querySelector<HTMLElement>('[type=submit]');
+    (target ? send : titleInput.current)?.focus();
   });
   useEffect(() => {
     if (dropped) takeDropped(dropped);
@@ -251,13 +257,15 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
                 {target
                   ? `This becomes the newest version of “${target.title}”. The older ones stay. `
                   : same && `There is one with this title, changed on ${dayChanged(same)}. `}
-                <button
-                  type="button"
-                  onClick={() => setTarget(target ? undefined : same)}
-                  className="font-medium underline underline-offset-4"
-                >
-                  {target ? 'Add it on its own' : 'Make this its new version'}
-                </button>
+                {!to && (
+                  <button
+                    type="button"
+                    onClick={() => setTarget(target ? undefined : same)}
+                    className="font-medium underline underline-offset-4"
+                  >
+                    {target ? 'Add it on its own' : 'Make this its new version'}
+                  </button>
+                )}
               </p>
             )}
           </div>

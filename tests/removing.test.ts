@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeEach, expect, test } from 'vitest';
 import { artifactSchema, artifactsSchema, PER_PAGE } from '../src/contract/artifacts.ts';
 import { removedArtifactsSchema, removedFoldersSchema } from '../src/contract/removed.ts';
+import { versionsSchema } from '../src/contract/versions.ts';
 import { buildApp } from '../src/server/app.ts';
 import { artifacts, files, folders, versions } from '../src/server/db/schema.ts';
 
@@ -227,5 +228,73 @@ test('a new version and a removal at once lose neither', async () => {
     // With a 404 it came in, and was removed before the answer.
     expect([200, 404, 409]).toContain(sent.statusCode);
     expect((await one(id)).versions).toBe(sent.statusCode === 409 ? 1 : 2);
+  }
+});
+
+const versionsOf = async (id: string) =>
+  versionsSchema.parse((await send('GET', `/api/artifacts/${id}/versions`)).json()).items;
+const removeVersion = (id: string, number: number) =>
+  send('DELETE', `/api/artifacts/${id}/versions/${number}`);
+
+test('removes a version for good, with every other one that has the same file', async () => {
+  const id = await added('Old', 'Other', 'Old', 'Newest');
+  const elsewhere = await added('Old', 'Shows');
+  expect(await versionsOf(id)).toMatchObject([
+    { number: 4, alikeHere: 0, alikeElsewhere: 0, stays: true },
+    { number: 3, alikeHere: 1, alikeElsewhere: 1, stays: false },
+    { number: 2, alikeHere: 0, alikeElsewhere: 0, stays: false },
+    { number: 1, alikeHere: 1, alikeElsewhere: 1, stays: false },
+  ]);
+  const answer = await removeVersion(id, 1);
+
+  expect(answer.json()).toEqual({ freed: page('Old').length });
+  expect((await versionsOf(id)).map(({ number }) => number)).toEqual([4, 2]);
+  expect((await versionsOf(elsewhere)).map(({ number }) => number)).toEqual([2]);
+  expect((await removeVersion(id, 1)).statusCode).toBe(404);
+  // No number comes twice.
+  await put(id, 'Next');
+  expect(await one(id)).toMatchObject({ version: 5, versions: 3 });
+});
+
+test('keeps every version whose file shows, also in another or a removed artifact', async () => {
+  const id = await added('Here', 'Elsewhere', 'Here');
+  const other = await added('Elsewhere');
+  await remove(other);
+  for (const number of [1, 2, 3]) expect((await removeVersion(id, number)).statusCode).toBe(409);
+  expect((await versionsOf(id)).map(({ stays }) => stays)).toEqual([true, true, true]);
+
+  await send('DELETE', `/api/removed/${other}`);
+  await remove(id);
+  expect((await removeVersion(id, 2)).statusCode).toBe(404);
+  await remove(id, false);
+  expect((await removeVersion(id, 2)).statusCode).toBe(200);
+});
+
+test('a version that goes while the same file comes in again loses nothing', async () => {
+  for (let round = 0; round < 15; round += 1) {
+    const id = await added(`Old ${round}`, `New ${round}`);
+    const [gone, sent] = await Promise.all([removeVersion(id, 1), put(id, `Old ${round}`)]);
+    // It went first, or what came in shows it.
+    expect([200, 409]).toContain(gone.statusCode);
+    expect(sent.statusCode).toBe(200);
+    expect(await one(id)).toMatchObject({ version: 3, versions: gone.statusCode === 200 ? 2 : 3 });
+    const shown = await send('GET', `/api/artifacts/${id}/page`);
+    expect(shown.body).toContain(`Old ${round}`);
+  }
+});
+
+test('a version that goes while its file shows again ends in one of the two', async () => {
+  for (let round = 0; round < 15; round += 1) {
+    const id = await added(`Old ${round}`, `New ${round}`);
+    const [gone, back] = await Promise.all([
+      removeVersion(id, 1),
+      send('PUT', `/api/artifacts/${id}/shown`, { version: 1, newest: 2 }),
+    ]);
+    expect([
+      [200, 404],
+      [409, 200],
+    ]).toContainEqual([gone.statusCode, back.statusCode]);
+    const shown = await send('GET', `/api/artifacts/${id}/page`);
+    expect(shown.body).toContain(back.statusCode === 200 ? `Old ${round}` : `New ${round}`);
   }
 });

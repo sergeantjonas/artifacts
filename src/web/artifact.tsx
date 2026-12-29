@@ -9,7 +9,9 @@ import * as z from 'zod/mini';
 import { type Artifact, artifactSchema } from '../contract/artifacts.ts';
 import { SANDBOX } from '../contract/sandbox.ts';
 import { type showSchema, versionPathSchema, versionSchema } from '../contract/versions.ts';
+import { Add } from './add.tsx';
 import { Change } from './change.tsx';
+import { Drop } from './drop.tsx';
 import { Failed } from './failed.tsx';
 import { dayOfMoment } from './format.ts';
 import { NotFound } from './instead.tsx';
@@ -58,6 +60,8 @@ function OneArtifact({ id }: { id: string }) {
   const [isPanelOpen, setPanelOpen] = useState(false);
   const panelButton = useRef<HTMLButtonElement>(null);
   const [isChanging, setChanging] = useState(false);
+  /** With the file that was dropped, while the form for a new version is open. */
+  const [adding, setAdding] = useState<{ file?: File }>();
   const overview = useQuery({ ...overviewQuery, enabled: isChanging });
   useTitle(data?.title ?? 'Artifacts');
 
@@ -224,6 +228,8 @@ function OneArtifact({ id }: { id: string }) {
               id={id}
               open={old}
               shown={old ?? frame.holds}
+              onAdd={() => setAdding({})}
+              onGone={() => showNewest()}
               onClose={() => {
                 setPanelOpen(false);
                 panelButton.current?.focus();
@@ -254,6 +260,21 @@ function OneArtifact({ id }: { id: string }) {
             )}
           </main>
         </div>
+      )}
+      {adding && data && (
+        <>
+          <Drop
+            text="Drop the page to make it the new version"
+            onFile={(file) => setAdding({ file })}
+          />
+          <Add
+            to={data}
+            dropped={adding.file}
+            folders={undefined}
+            onAdded={showNewest}
+            onClose={() => setAdding(undefined)}
+          />
+        </>
       )}
       {isChanging && data && (
         <Change
