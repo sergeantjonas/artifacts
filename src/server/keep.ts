@@ -7,6 +7,7 @@ import { MOST_TOGETHER } from '../contract/folders.ts';
 import { START, titleOf } from '../contract/page.ts';
 import type { showSchema } from '../contract/versions.ts';
 import * as schema from './db/schema.ts';
+import { countAddition, refuseEnded } from './key-limits.ts';
 import { type Transaction, takeTurn } from './turn.ts';
 
 const { artifacts, files, folders, versions } = schema;
@@ -16,25 +17,43 @@ type Along = {
   title: string | undefined;
   /** Null is no folder. Left out, it stays where it is. */
   folderId: string | null | undefined;
+  /** The program that sent it. Left out, the owner did it in the app. */
+  by?: By;
 };
+
+type By = {
+  keyId: string;
+  origin: string | undefined;
+  session: string | undefined;
+  note: string | undefined;
+};
+
+/** The version that shows after it, and whether that one is new. */
+type Kept = { number: number; isNew: boolean };
 
 /** The one way in for a file: makes the artifact, or gives it one more version. */
 export async function keep(
   db: Database<typeof schema>,
   id: string,
   file: Buffer,
-  { title: typed, folderId }: Along,
-): Promise<void> {
+  { title: typed, folderId, by }: Along,
+): Promise<Kept> {
   const hash = createHash('sha256').update(file).digest('hex');
   const title = titleOf(file);
   const size = file.length;
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await takeTurn(tx);
+    // It can have ended while the file was on its way.
+    if (by) await refuseEnded(tx, by.keyId);
     const [there] = await tx
-      .select({ removedAt: artifacts.removedAt })
+      .select({ removedAt: artifacts.removedAt, folderId: folders.id })
       .from(artifacts)
+      .leftJoin(folders, and(eq(folders.id, artifacts.folderId), isNull(folders.removedAt)))
       .where(eq(artifacts.id, id));
     if (there?.removedAt) throw new Refusal(409, 'This artifact was removed.');
+    if (by && there && folderId !== undefined && folderId !== there.folderId) {
+      throw new Refusal(409, 'This artifact is in another folder, and a key does not move it.');
+    }
     const last = await lastOf(tx, id);
     if (folderId) await refuseGone(tx, folderId);
     const along = {
@@ -46,10 +65,11 @@ export async function keep(
       if (Object.keys(along).length > 0) {
         await tx.update(artifacts).set(along).where(eq(artifacts.id, id));
       }
-      return;
+      return { number: last.number, isNew: false };
     }
 
     const [known] = await tx.select({ hash: files.hash }).from(files).where(eq(files.hash, hash));
+    if (by) await countAddition(tx, by.keyId, known ? 0 : size);
     if (!known) {
       const [all] = await tx.select({ size: sql`sum(${files.size})`.mapWith(Number) }).from(files);
       if ((all?.size ?? 0) + size > MOST_TOGETHER) {
@@ -65,7 +85,8 @@ export async function keep(
         set: { title: unlessTyped(title), changedAt: sql`now()`, ...along },
       });
     const number = (last?.number ?? 0) + 1;
-    await tx.insert(versions).values({ artifactId: id, number, fileHash: hash });
+    await tx.insert(versions).values({ artifactId: id, number, fileHash: hash, ...by });
+    return { number, isNew: true };
   });
 }
 

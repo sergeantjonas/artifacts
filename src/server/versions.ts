@@ -13,8 +13,8 @@ import {
 import * as schema from './db/schema.ts';
 import { showing } from './newest.ts';
 
-const { artifacts, files, versions } = schema;
-const { number, note, createdAt } = versions;
+const { artifacts, files, keys, versions } = schema;
+const { number, note, origin, createdAt } = versions;
 
 /** For a join, so that a removed artifact has no versions to look at. */
 const itsArtifact = and(eq(artifacts.id, versions.artifactId), isNull(artifacts.removedAt));
@@ -31,6 +31,8 @@ const columnsOf = (db: Database<typeof schema>) => {
     number,
     size: files.size,
     note,
+    key: keys.name,
+    origin,
     createdAt,
     alikeHere: countOf(and(isAlike, isHere, ne(other.number, number))),
     alikeElsewhere: countOf(and(isAlike, ne(other.artifactId, versions.artifactId))),
@@ -62,6 +64,7 @@ export const versionsRoutes = (db: Database<typeof schema>) => async (app: Serve
           .from(versions)
           .innerJoin(artifacts, itsArtifact)
           .innerJoin(files, eq(files.hash, versions.fileHash))
+          .leftJoin(keys, eq(keys.id, versions.keyId))
           .where(and(eq(versions.artifactId, id), page.where))
           .orderBy(...page.orderBy)
           .limit(page.limit),
@@ -81,6 +84,7 @@ export const versionsRoutes = (db: Database<typeof schema>) => async (app: Serve
         .from(versions)
         .innerJoin(artifacts, itsArtifact)
         .innerJoin(files, eq(files.hash, versions.fileHash))
+        .leftJoin(keys, eq(keys.id, versions.keyId))
         .where(and(eq(versions.artifactId, params.id), eq(number, params.number)));
       if (!row) throw new Refusal(404, 'There is no such version.');
       return answer(row);

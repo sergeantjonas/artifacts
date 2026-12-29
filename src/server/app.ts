@@ -7,10 +7,12 @@ import { artifactPage } from './artifact-page.ts';
 import { artifacts } from './artifacts.ts';
 import * as schema from './db/schema.ts';
 import { foldersRoutes } from './folders.ts';
+import { keysRoutes } from './keys.ts';
 import { overview } from './overview.ts';
 import { guardOwnPages } from './policy.ts';
 import { removing } from './removing.ts';
 import { versionsRoutes } from './versions.ts';
+import { withKey } from './with-key.ts';
 
 // zod/mini has no texts of its own: without these, a refused request only
 // hears "Invalid input".
@@ -30,5 +32,7 @@ export function buildApp(options: AppOptions = {}): Server {
   app.register(foldersRoutes(db), { prefix: '/api' });
   app.register(removing(db), { prefix: '/api' });
   app.register(versionsRoutes(db), { prefix: '/api' });
+  app.register(keysRoutes(db), { prefix: '/api' });
+  app.register(withKey(db), { prefix: '/api/with-key' });
   return app;
 }

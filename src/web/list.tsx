@@ -246,6 +246,13 @@ function Room({ used, removed }: Overview) {
           </Link>
         </>
       )}
+      <span aria-hidden="true">·</span>
+      <Link
+        to="/keys"
+        className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground sm:min-h-8"
+      >
+        Keys
+      </Link>
     </p>
   );
 }

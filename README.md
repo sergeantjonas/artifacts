@@ -49,6 +49,40 @@ written as in an address (`%20` for a space), and `artifact-folder` with the id 
   name when it loads itself again.
 - **Real artifacts never go in this repo.** It is public, and those can be private.
 
+## From a Claude session
+
+`bin/artifact` stores a page from the disk, finds what is there and reads it. It needs `jq`,
+and a link to it in a folder of the `PATH`:
+
+```sh
+ln -s ~/dev/artifacts/bin/artifact ~/.local/bin/artifact
+artifact put page.html --folder Learning --note "Adds the part on stale answers"
+artifact put page.html --id 28a498b4-…      # a new version, also with its whole address
+artifact list caching
+artifact get 28a498b4-… > page.html
+```
+
+- **It uses a key,** which the owner makes in the app under "Keys". The page shows it once and
+  sends only its hash. `artifact key` then asks for it, and puts it in the keychain of the Mac.
+- **A key finds, reads, adds and replaces.** It does not remove, move, rename or go back. So
+  whatever comes in with it can be undone in the app, where each key lists that.
+- **A key adds at most 20 MB in 24 hours,** and each version counts for 50 kB at least.
+  Removing gives nothing back.
+- **The server refuses a page with the shape of a known key,** such as one of GitHub or AWS. A
+  password in plain words passes. The form in the app only warns.
+- **The command refuses work.** In a repo for work it does nothing at all. Before it stores a
+  page it also looks at the folder of the file, and for the words in `~/.claude/work/words.txt`,
+  which count inside longer words too. One that is cut by a tag, as in `ro<b>ad</b>`, passes.
+  `~/.claude/bin/git-identities.sh` says which repo is work. When one of these is missing, it
+  refuses everything.
+- **Each version says which key it came with,** and the project and the session as the command
+  names them. Nobody checks those two.
+
+The key goes to one address, `/api/with-key/`, which nginx opens without its password. The app
+refuses whoever has no key there before it reads the file. What nginx lets through is in
+`infra`: only an address that is written plainly, or a path such as
+`/api/artifacts/..%2fwith-key%2f` would reach the rest of the app.
+
 ## How an artifact is kept apart
 
 An artifact is a page with code of its own, and the browser would send the password along
