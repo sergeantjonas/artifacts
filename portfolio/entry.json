@@ -1,0 +1,19 @@
+{
+  "form": 1,
+  "id": "artifacts",
+  "name": "Artifacts",
+  "sentence": "The wall where the pages hang that Claude makes for me.",
+  "runsOn": "first",
+  "code": "https://github.com/sergeantjonas/artifacts",
+  "room": {
+    "order": 6,
+    "ground": "#dfe6e4",
+    "text": "#141817",
+    "open": null,
+    "note": "Only I can open this one. The pictures have made-up data.",
+    "pictures": {
+      "laptop": "A list of pages by month, each with its folder, its versions and its day. The folders are beside it.",
+      "phone": "One of the pages on a phone: a grid of colours, with the contrast in each that can be read on its ground."
+    }
+  }
+}
