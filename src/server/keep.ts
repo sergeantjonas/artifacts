@@ -8,10 +8,7 @@ import { takeTurn } from './turn.ts';
 
 const { artifacts, files, versions } = schema;
 
-/**
- * All files together, with older versions and removed artifacts, in bytes. The old columns of
- * `artifacts` do not count.
- */
+/** All files together, with older versions and removed artifacts, in bytes. */
 const MOST_TOGETHER = 100_000_000;
 
 /** The one way in for a file: makes the artifact, or gives it one more version. */
