@@ -128,6 +128,7 @@ pnpm verify             # the checks a change has to pass
 pnpm format             # fixes formatting and what the linter can fix
 pnpm platform contract  # writes contract.json, after a change to a route that others use
 pnpm db:generate        # writes a migration, after a change to a table
+pnpm pictures           # takes the pictures in portfolio/ again, with made-up data
 ```
 
 `pnpm dev` gives the server a free port, so two projects can run at once. The page
@@ -147,7 +148,8 @@ such as `pnpm verify api`. The checks are:
 7. `page`: page tests against that image, at phone size in WebKit and at desktop
    size in Chromium, and the attacks in Firefox too
 
-The last one fetches the browsers the first time.
+The last one fetches the browsers the first time. `pnpm pictures` needs them too, and makes
+`dist/web` again.
 
 In a project that uses the contract of another one, `copies` comes after
 `contract`: the other project still does what the copy says. The README of
@@ -197,6 +199,8 @@ how to release the hold.
 | `src/server/`    | the API                                                      |
 | `src/web/`       | the page, with its look in `look.css`                        |
 | `docs/look.md`   | what the look is for                                         |
+| `portfolio/`     | what the site with all my apps shows of this one             |
+| `scripts/`       | takes the pictures for it, from the built page               |
 | `tests/`         | API tests (`*.test.ts`), page and image tests (`*.spec.ts`)  |
 | `.github/`       | the pipeline, the same in every project                      |
 
