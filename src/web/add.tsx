@@ -126,7 +126,7 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
     mutationFn: async (sent: z.infer<typeof addSchema>) => {
       const { signal } = stop;
       const headers: Record<string, string> = {};
-      // For a new version the title was only typed to find the artifact, which keeps its own.
+      // For a new version the title was only typed to find the artifact. Its own goes on as before.
       if (!target) {
         if (sent.title !== ownTitle.current) {
           headers['artifact-title'] = encodeURIComponent(sent.title.toWellFormed());
@@ -161,6 +161,7 @@ export function Add({ dropped, folders, folder, onClose }: Props) {
   const take = async (next: File | undefined) => {
     setFile(next);
     setProblem(undefined);
+    ownTitle.current = '';
     if (!next) return;
     const { bytes, problem: wrong } = await read(next);
     // Another one can have come meanwhile.
@@ -304,7 +305,15 @@ function FileField({ ref, file, error, isBusy, onChange }: FileFieldProps) {
           className="ui-only-read"
           aria-describedby={`${id}-file ${id}-error`}
           aria-invalid={error ? true : undefined}
-          onClick={(event) => isBusy && event.preventDefault()}
+          onClick={(event) => {
+            if (isBusy) event.preventDefault();
+            else if (error) {
+              // A browser says nothing when the same file is chosen again, and by then it can
+              // be repaired.
+              event.currentTarget.value = '';
+              onChange(undefined);
+            }
+          }}
           onChange={({ currentTarget: { files } }) => onChange(files?.[0])}
         />
         <span id={`${id}-file`} className="min-w-0 flex-1">
@@ -320,7 +329,10 @@ function FileField({ ref, file, error, isBusy, onChange }: FileFieldProps) {
             )}
           </span>
         </span>
-        <label htmlFor={id} className="ui-button ui-button-quiet shrink-0">
+        <label
+          htmlFor={id}
+          className={`ui-button ui-button-quiet shrink-0 ${isBusy ? 'opacity-60' : ''}`}
+        >
           {file ? 'Another file' : 'Choose a file'}
         </label>
       </div>

@@ -116,15 +116,23 @@ test('a title that was typed to find an artifact does not change that one', asyn
 test('Cancel stops what is being sent, and a file dropped meanwhile is refused', async ({
   page,
 }) => {
-  const reports: string[] = [];
-  page.on('request', (request) => {
-    if (request.url().includes('page-errors')) reports.push(request.postData() ?? '');
+  // Not every engine shows such a request to a test.
+  await page.addInitScript(() => {
+    const reports: string[] = [];
+    Object.assign(window, { reports });
+    const send = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (address, body) => {
+      reports.push(String(address));
+      return send(address, body);
+    };
   });
   await page.goto('/');
   await page.route('**/file', () => {});
   await drop(page, [{ name: 'first.html', text: html(unique('First')) }]);
   await dialog(page).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(dialog(page).getByRole('button', { name: 'Adding…' })).toBeVisible();
+  await expect(dialog(page).getByLabel('Title')).not.toBeEditable();
+  await expect(dialog(page).getByLabel('Folder', { exact: true })).toHaveAttribute('inert');
   await drop(page, [{ name: 'second.html', text: html('Second') }]);
   await expect(message(page, 'Drop it again')).toBeVisible();
   await expect(dialog(page).getByText('first.html')).toBeVisible();
@@ -134,7 +142,18 @@ test('Cancel stops what is being sent, and a file dropped meanwhile is refused',
   await failed;
   await expect(dialog(page)).toBeHidden();
   await page.waitForTimeout(300);
-  expect(reports).toEqual([]);
+  expect(await page.evaluate(() => Reflect.get(window, 'reports'))).toEqual([]);
+});
+
+test('takes the same file again once it is repaired', async ({ page }) => {
+  await page.goto('/');
+  await drop(page, [{ name: 'page.html', text: 'only words' }]);
+  await expect(dialog(page).getByText('This is not an HTML page')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await dialog(page).getByText('Another file').click();
+  await (await chooser).setFiles(fileOf('Repaired'));
+  await expect(dialog(page).getByText('This is not an HTML page')).toBeHidden();
+  await expect(dialog(page).getByLabel('Title')).toHaveValue('Repaired');
 });
 
 test('asks before the name of a new folder is thrown away', async ({ page }) => {
