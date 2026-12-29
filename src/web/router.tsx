@@ -9,6 +9,7 @@ import { Messages } from '@vyoh/ui/message';
 import { ArtifactPage, artifactQuery } from './artifact.tsx';
 import { Broken, NotFound, Waiting } from './instead.tsx';
 import { ListPage, listQuery, overviewQuery, searchOf } from './list.tsx';
+import { RemovedPage, removedFoldersQuery, removedQuery } from './removed.tsx';
 
 const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: () => (
@@ -43,9 +44,19 @@ const artifactRoute = createRoute({
   component: ArtifactPage,
 });
 
+const removedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/removed',
+  loader: ({ context }) => {
+    void context.queryClient.prefetchInfiniteQuery(removedQuery);
+    void context.queryClient.prefetchQuery(removedFoldersQuery);
+  },
+  component: RemovedPage,
+});
+
 export function createAppRouter(queryClient: QueryClient) {
   return createRouter({
-    routeTree: rootRoute.addChildren([listRoute, artifactRoute]),
+    routeTree: rootRoute.addChildren([listRoute, artifactRoute, removedRoute]),
     context: { queryClient },
     // Asks for what a page needs once the mouse is on its link. How long an answer stays
     // good is for the query client alone, so the router keeps none itself.

@@ -7,6 +7,7 @@ import {
   artifactSchema,
   artifactsQuerySchema,
   artifactsSchema,
+  changeSchema,
   fileHeadersSchema,
   MOST_BYTES,
   NO_FOLDER,
@@ -14,7 +15,7 @@ import {
 } from '../contract/artifacts.ts';
 import { titleSchema } from '../contract/page.ts';
 import * as schema from './db/schema.ts';
-import { keep } from './keep.ts';
+import { keep, refuseGone } from './keep.ts';
 import { newestOf } from './newest.ts';
 import { refuseOther } from './page/check.ts';
 
@@ -127,6 +128,29 @@ export const artifacts = (db: Database<typeof schema>) => async (app: Server) =>
     '/artifacts/:id',
     { schema: { params: artifactPathSchema, response: { 200: artifactSchema } } },
     ({ params }) => one(params.id),
+  );
+
+  app.patch(
+    '/artifacts/:id',
+    {
+      schema: { params: artifactPathSchema, body: changeSchema, response: { 200: artifactSchema } },
+    },
+    async ({ params, body: { title, folder } }) => {
+      const change = {
+        ...(title !== undefined && { title, hasOwnTitle: true }),
+        ...(folder !== undefined && { folderId: folder === NO_FOLDER ? null : folder }),
+      };
+      if (Object.keys(change).length > 0) {
+        await db.transaction(async (tx) => {
+          if (change.folderId) await refuseGone(tx, change.folderId);
+          await tx
+            .update(table)
+            .set(change)
+            .where(and(eq(id, params.id), isThere));
+        });
+      }
+      return one(params.id);
+    },
   );
 
   // Makes the artifact, or gives one that is there a new version. The older ones stay.

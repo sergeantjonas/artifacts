@@ -13,6 +13,11 @@ Drop a page anywhere on the list, or choose one with "Add". It gets the title th
 file, unless you type one, and that one stays when a new file comes. For a title that is there
 already, the form offers to make the file a new version of that artifact.
 
+"…" on a row changes the title or the folder, and removes. What was removed is under
+"removed" below the list, with its versions, and can come back until it is removed for good.
+It takes room until then. A removed folder leaves what was in it, outside folders, and puts it
+back when it comes back.
+
 It also works from a terminal:
 
 ```sh

@@ -53,6 +53,7 @@ export const artifacts = pgTable(
     index().on(createdAt, id).where(sql`${removedAt} is null`),
     index().on(changedAt, id).where(sql`${removedAt} is null`),
     index().on(folderId, changedAt, id).where(sql`${removedAt} is null`),
+    index().on(removedAt, id).where(sql`${removedAt} is not null`),
     uniqueIndex('artifacts_claude_id').on(claudeId).where(sql`${removedAt} is null`),
   ],
 );

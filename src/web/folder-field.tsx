@@ -12,6 +12,8 @@ type Props = {
   folders: readonly Folder[] | undefined;
   /** The folder that is chosen until someone chooses another one. */
   start: string;
+  /** The folder of `start`, when it is known before the others come. */
+  known?: Folder | null;
   hidden?: boolean;
   isBusy: boolean;
   /** Of the form: for the choice, and for the name of a new one. */
@@ -19,11 +21,19 @@ type Props = {
   name: { name: string; error: string | undefined };
 };
 
-export function FolderField({ folders = [], start, hidden = false, isBusy, field, name }: Props) {
+export function FolderField({
+  folders = [],
+  start,
+  known,
+  hidden = false,
+  isBusy,
+  field,
+  name,
+}: Props) {
   const [chosen, setChosen] = useState<string>();
   // Every folder that was here since the start. When the chosen one goes, the browser would
   // choose the first one of the list without a word, and the server can say what is wrong.
-  const [seen] = useState(() => new Map<string, Folder>());
+  const [seen] = useState(() => new Map(known ? [[known.id, known]] : []));
   for (const folder of folders) seen.set(folder.id, folder);
   const value = chosen ?? (seen.has(start) ? start : NO_FOLDER);
   const gone = folders.some(({ id }) => id === value) ? undefined : seen.get(value);

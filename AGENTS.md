@@ -7,13 +7,19 @@ What is unusual here. The README has the commands and the layout.
   attack in `tests/attack.spec.ts`, which also has to succeed without the protection.
 - **Never add a `GET` that changes something.** A new tab from an artifact reaches every
   `GET` of the app with the password.
-- **Every query on `artifacts` leaves out what has `removed_at`.** What shows is the version
+- **Every query on `artifacts` leaves out what has `removed_at`,** but for those in
+  `src/server/removing.ts` and the count in `overview.ts`. What shows is the version
   with the highest number: join it with `newestOf()`. What is in a removed folder counts as
   being in none, and keeps its `folder_id`.
 - **What the page and the server both check about a file** is in `src/contract/page.ts`, such
   as its title. The title and the folder that go along with a file are headers.
 - **The page makes the id of a new thing,** once per form. So what is sent again after a lost
   answer is there once, and every `PUT` has to be harmless to send twice.
+- **What is removed keeps its row,** with a moment in `removed_at`. `DELETE /api/removed/:id`
+  is the only thing that removes for good, with the files that no version shows any more.
+- **A new route that changes something is a `PUT`, `PATCH` or `DELETE`.** A browser asks
+  first before it sends one from another site. It sends a `POST` right away when that has no
+  body, or one of plain text.
 - **A file only comes in through `keep()`,** and is only read from `files`. What changes
   versions or files calls `takeTurn()` first, at the start of its transaction.
 - **A query on `files` names its columns,** because `bytes` is up to 5 MB.
