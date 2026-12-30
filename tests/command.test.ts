@@ -154,6 +154,65 @@ test('refuses work, wherever it shows', async () => {
   expect(await db.$count(artifacts)).toBe(before);
 });
 
+test('looks for work everywhere but in the data of a picture or a font', async () => {
+  const data = 'AAAAacmeAAA=';
+  const picture = `<img src="data:image/webp;base64,${data}">`;
+  const put = async (text: string, env = {}) => {
+    await writeFile(join(home, 'garden/embedded.html'), `${PAGE} ${text}`);
+    return artifact(['put', 'embedded.html'], { env });
+  };
+  const types = ['avif', 'gif', 'jpeg', 'jpg', 'png', 'webp'].map((name) => `image/${name}`);
+  types.push('font/otf', 'font/ttf', 'font/woff', 'font/woff2', 'font/woff2;charset=utf-8');
+  for (const type of types) {
+    const twice = `<style>a{src:url(data:${type};base64,${data})}</style>`.repeat(2);
+    expect(await put(twice), type).toMatchObject({ failed: false, stderr: '' });
+  }
+  const address = `data:image/png;base64,${data}`;
+  const closed = `<img src='${address}'><img src=${address}><i style="a:url(&quot;${address}&quot;)">
+    <i style="a:url(&#39;${address}&#39;)"><i style="a:url(&#x27;${address}&#x27;)">
+    <script>const pictures = [\`${address}\`, "<img src=\\"${address}\\">"]</script>`;
+  const { stdout } = await put(closed);
+  // What is stored is the page itself, with its pictures.
+  expect((await artifact(['get', stdout.split('\n')[0] ?? ''])).stdout).toBe(`${PAGE} ${closed}`);
+
+  for (const text of [
+    `${picture} for Acme`,
+    `Acme ${picture}`,
+    `${picture}<script>const name = 'acme'</script>`,
+    `<script>const picture = '${data}'</script>`,
+    `<img src="data:image/svg+xml,<svg><text>Acme</text></svg>">`,
+    `<img src="data:image/svg+xml;base64,${data}">`,
+    `<iframe src="data:text/html;base64,${data}">`,
+    `<a href="data:application/pdf;base64,${data}">`,
+    `<img src="data:image/png,${data}">`,
+    '"data:image/png;base64,AAAA==acme"',
+    '"data:image/png;base64,AAAA acme"',
+    '"data:image/png;base64,AAAA-acme"',
+    '"data:image/png;base64,AAAA.acme"',
+    '"data:image/png;base64,AAAA\nacme"',
+    '"data:image/png;base64,AAAAroad map"',
+    '"data:image/png;base64,AAAAroad&nbsp;map"',
+    '"data:image/png;base64,AAAAroad\nmap"',
+    `"metadata:image/png;base64,${data}"`,
+    `<p title="see data:image/png;base64,${data}">`,
+    `<p title="see&nbsp;data:image/png;base64,${data}">`,
+    `"https://example.com/data:image/png;base64,${data}"`,
+    `${picture}\0acme`,
+  ]) {
+    expect((await put(text)).stderr, text).toContain('names something of work');
+  }
+
+  // A `sed` that fails on the step that takes the data out.
+  await mkdir(join(home, 'broken'));
+  await writeFile(
+    join(home, 'broken/sed'),
+    '#!/bin/sh\ncase "$*" in *base64*) exit 1 ;; esac\nexec /usr/bin/sed "$@"\n',
+  );
+  await chmod(join(home, 'broken/sed'), 0o755);
+  const PATH = `${join(home, 'broken')}:${join(home, 'bin')}:${process.env.PATH}`;
+  expect((await put('', { PATH })).stderr).toContain('the look for words of work failed');
+});
+
 test('gives the key to the app and to nobody else, and shows it nowhere', async () => {
   for (const ARTIFACTS_SITE of [
     'http://artifacts.vyoh.gg',

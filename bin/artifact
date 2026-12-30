@@ -86,7 +86,17 @@ one_line() {
     LC_ALL=C sed -E -e 's/&(nbsp|#160|#[xX][aA]0);/ /g' -e $'s/\xc2\xa0/ /g' -e 's/ +/ /g'
 }
 
-# Looks for the words of work in $WORK/said and $WORK/page, also inside longer words.
+# The page without the base64 of its pictures and fonts, where a short word stands by chance.
+# Only that goes: not the address in front of it, and nothing of another type. An SVG is text.
+# It stays when no quote or bracket stands around it, or a word half in it would be cut in two.
+without_pictures() {
+  local types='image/(avif|gif|jpe?g|png|webp)|font/(otf|ttf|woff2?)'
+  local before="[\"'\`(=]|&quot;|&#39;|&#x27;" after="[\\\\\"'\`)>]|&quot;|&#39;|&#x27;"
+  LC_ALL=C sed -E \
+    "s!($before)(data:($types)(;charset=utf-8)?;base64,)[A-Za-z0-9+/]+={0,2}($after)!\1\2\7!g" "$WORK/page"
+}
+
+# Looks for the words of work in $WORK/said and the page, also inside longer words.
 refuse_words() {
   local words=$HOME/.claude/work/words.txt found=0
   [ -r "$words" ] || stop "$words is missing, so nothing says that this is no work."
@@ -95,9 +105,10 @@ refuse_words() {
     -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^$/d' >"$WORK/words" ||
     stop "$words cannot be read, so nothing says that this is no work."
   [ -s "$WORK/words" ] || stop "$words has no words in it, so nothing says that this is no work."
-  { one_line <"$WORK/said" && echo && one_line <"$WORK/page"; } >"$WORK/lines" ||
+  without_pictures >"$WORK/text" || stop 'the look for words of work failed, so it does not go.'
+  { one_line <"$WORK/said" && echo && one_line <"$WORK/text"; } >"$WORK/lines" ||
     stop 'the look for words of work failed, so it does not go.'
-  LC_ALL=C grep -q -i -F -f "$WORK/words" "$WORK/said" "$WORK/page" "$WORK/lines" || found=$?
+  LC_ALL=C grep -q -i -F -f "$WORK/words" "$WORK/said" "$WORK/text" "$WORK/lines" || found=$?
   case "$found" in
     0) stop "it names something of work (the list is $words)." ;;
     1) ;;

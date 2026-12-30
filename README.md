@@ -73,6 +73,8 @@ artifact get 28a498b4-… > page.html
 - **The command refuses work.** In a repo for work it does nothing at all. Before it stores a
   page it also looks at the folder of the file, and for the words in `~/.claude/work/words.txt`,
   which count inside longer words too. One that is cut by a tag, as in `ro<b>ad</b>`, passes.
+  So does one in the base64 of a picture or a font, where a short word stands by chance. Other
+  base64 is searched as it stands, and never decoded.
   `~/.claude/bin/git-identities.sh` says which repo is work. When one of these is missing, it
   refuses everything.
 - **Each version says which key it came with,** and the project and the session as the command
