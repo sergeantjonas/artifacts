@@ -1,8 +1,11 @@
 import * as z from 'zod/mini';
 import { lineSchema } from './page.ts';
 
-/** All files together, with older versions and removed artifacts, in bytes. */
-export const MOST_TOGETHER = 100_000_000;
+/**
+ * All files together, with older versions and removed artifacts, in bytes. Every night a copy of
+ * all of them is made, and kept for 14 days here, 90 on the other server and 30 at Backblaze.
+ */
+export const MOST_TOGETHER = 300_000_000;
 
 export const folderSchema = z.object({ id: z.uuid(), name: z.string() });
 

@@ -112,7 +112,7 @@ const states = [
   {
     name: 'a search without results in a nearly full app',
     open: async (page: Page) => {
-      await fillList(page, { ...OVERVIEW, used: 99_000_000 });
+      await fillList(page, { ...OVERVIEW, used: 299_000_000 });
       await page.goto('/?q=Donaudampfschifffahrtselektrizitaetenhauptbetriebswerk');
       await expect(page.getByText('Nothing with')).toBeVisible();
       await expect(page.getByText('nearly full')).toBeVisible();
@@ -182,7 +182,7 @@ test('lists the artifacts under the month in which they changed', async ({ page 
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(titles(page, 'November 2026')).toHaveText([/^A title/, /^Tides.*2 Nov$/]);
   await expect(page.getByRole('button', { name: 'Show more' })).toBeHidden();
-  await expect(page.getByText('0.5 of 100 MB')).toBeVisible();
+  await expect(page.getByText('0.5 of 300 MB')).toBeVisible();
   await expect(page.getByText('nearly full')).toBeHidden();
 });
 
@@ -258,7 +258,7 @@ test('asks for the folders again when they did not come', async ({ page }) => {
 
   failing = false;
   await again.press('Enter');
-  await expect(page.getByText('0.5 of 100 MB')).toBeVisible();
+  await expect(page.getByText('0.5 of 300 MB')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeFocused();
 });
 
@@ -275,9 +275,9 @@ test('says that a folder in an old address is gone, and shows a list for a broke
 });
 
 test('warns while there is still some room', async ({ page }) => {
-  await fillList(page, { ...OVERVIEW, used: 80_100_000 });
+  await fillList(page, { ...OVERVIEW, used: 240_100_000 });
   await page.goto('/');
-  await expect(page.getByText('81 of 100 MB')).toBeVisible();
+  await expect(page.getByText('241 of 300 MB')).toBeVisible();
   await expect(page.getByText('nearly full')).toBeVisible();
 });
 

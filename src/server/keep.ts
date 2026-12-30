@@ -73,7 +73,10 @@ export async function keep(
     if (!known) {
       const [all] = await tx.select({ size: sql`sum(${files.size})`.mapWith(Number) }).from(files);
       if ((all?.size ?? 0) + size > MOST_TOGETHER) {
-        throw new Refusal(413, 'There is no room for this file: all together may be 100 MB.');
+        throw new Refusal(
+          413,
+          `There is no room for this file: all together may be ${MOST_TOGETHER / 1_000_000} MB.`,
+        );
       }
       await tx.insert(files).values({ hash, bytes: file, size });
     }
