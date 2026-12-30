@@ -3,6 +3,8 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { ask, Refused } from '@vyoh/server/page';
 import { from } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
+import { Icon } from '@vyoh/ui/icon';
+import { chevronLeftIcon } from '@vyoh/ui/icons';
 import { tell } from '@vyoh/ui/message';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import * as z from 'zod/mini';
@@ -144,13 +146,7 @@ function OneArtifact({ id }: { id: string }) {
           search={data?.folder ? { folder: data.folder.id } : {}}
           className="flex h-full shrink-0 items-center gap-1.5 pr-1 pl-3 text-muted-foreground hover:text-foreground"
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="size-4 fill-none stroke-current stroke-[1.75]"
-          >
-            <path d="M10 3 5 8l5 5" />
-          </svg>
+          <Icon of={chevronLeftIcon} />
           <span className="max-w-48 truncate max-sm:sr-only">{data?.folder?.name ?? 'All'}</span>
         </Link>
         <h1

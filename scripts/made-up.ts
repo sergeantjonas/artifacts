@@ -94,7 +94,7 @@ export const answers: Answers = {
 const list: Shot = {
   path: '/',
   ready: async (page) => {
-    await page.getByText('Walks from a station').waitFor();
+    await page.getByRole('link', { name: 'Walks from a station' }).waitFor();
     await page.getByText('23 of 100 MB').waitFor();
   },
 };

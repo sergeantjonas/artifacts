@@ -1,5 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '@vyoh/ui/button';
+import { Icon } from '@vyoh/ui/icon';
+import { folderIcon, folderPlusIcon } from '@vyoh/ui/icons';
 import { NO_FOLDER } from '../contract/artifacts.ts';
 import type { Overview } from '../contract/folders.ts';
 import { MoreButton } from './more.tsx';
@@ -38,6 +40,9 @@ export function FolderLinks({ overview, open, onNew, onChange }: Props) {
               activeOptions={{ exact: true, includeSearch: true }}
               className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-muted-foreground hover:text-foreground aria-[current]:bg-foreground/8 aria-[current]:font-semibold aria-[current]:text-foreground"
             >
+              {folder && folder !== NO_FOLDER && (
+                <Icon of={folderIcon} className="text-muted-foreground" />
+              )}
               <span className="min-w-0 flex-1 truncate">{text}</span>
               <span className="font-figures text-[0.8125rem] font-normal">{count}</span>
             </Link>
@@ -48,6 +53,7 @@ export function FolderLinks({ overview, open, onNew, onChange }: Props) {
         ))}
       </ul>
       <Button variant="quiet" className="mt-2 -ml-3" onClick={onNew}>
+        <Icon of={folderPlusIcon} />
         New folder…
       </Button>
     </nav>

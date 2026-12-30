@@ -2,6 +2,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { pagesOf } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
+import { Icon } from '@vyoh/ui/icon';
+import { IconButton } from '@vyoh/ui/icon-button';
+import { plusIcon, xIcon } from '@vyoh/ui/icons';
 import { ListEnd } from '@vyoh/ui/list-end';
 import { tell } from '@vyoh/ui/message';
 import { useState } from 'react';
@@ -37,17 +40,10 @@ export function Versions({ id, open, shown, onClose, onAdd, onGone }: Props) {
       <div className="flex items-center">
         <h2 className="flex-1 text-lg font-semibold">Versions</h2>
         <Button variant="quiet" onClick={onAdd}>
+          <Icon of={plusIcon} />
           New version
         </Button>
-        <Button variant="quiet" icon aria-label="Close" className="-mr-2" onClick={onClose}>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 16 16"
-            className="size-4 fill-none stroke-current stroke-[1.75]"
-          >
-            <path d="m4 4 8 8M12 4l-8 8" />
-          </svg>
-        </Button>
+        <IconButton icon={xIcon} label="Close" className="-mr-2" onClick={onClose} />
       </div>
       <ol className="mt-1 divide-y divide-border">
         {list.data?.map((version) => {

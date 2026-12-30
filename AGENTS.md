@@ -98,6 +98,10 @@ What is unusual here. The README has the commands and the layout.
   token in `look.css` first, and otherwise write a rule on the class of the part in
   `styles.css`. Make a part of your own only when neither is enough. A component that
   is copied from shadcn takes on the look by itself.
+- **Icons come from `@vyoh/ui/icons`,** which has all of Lucide, and `Icon` of
+  `@vyoh/ui/icon` draws them. Add no other set and draw none by hand. A button with only
+  an icon is an `IconButton` with a `label`, for an icon that everyone knows. For anything
+  else a word comes first.
 - **`checkLook` in `tests/page.spec.ts` measures whether the look can be read.**
   `pnpm verify` refuses a project whose tests do not call it.
 - **Only `dependencies` reach the image.** What the server imports goes there.

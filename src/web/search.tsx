@@ -1,4 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
+import { Icon } from '@vyoh/ui/icon';
+import { searchIcon } from '@vyoh/ui/icons';
 import { useEffect, useRef } from 'react';
 
 /** How long nobody types before the server is asked, in milliseconds. */
@@ -50,19 +52,25 @@ export function Search({ q = '', label }: { q?: string | undefined; label: strin
   };
 
   return (
-    <input
-      ref={input}
-      type="search"
-      aria-label={label}
-      placeholder={label}
-      maxLength={200}
-      defaultValue={q}
-      onChange={look}
-      // What someone does next, such as changing a row, has to know what is looked for.
-      onBlur={() => {
-        if (waiting.current !== undefined) send();
-      }}
-      className="ui-input min-w-0 flex-1 text-ellipsis"
-    />
+    <span className="relative min-w-0 flex-1">
+      <Icon
+        of={searchIcon}
+        className="pointer-events-none absolute inset-y-0 left-2.5 my-auto text-sm text-muted-foreground"
+      />
+      <input
+        ref={input}
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        maxLength={200}
+        defaultValue={q}
+        onChange={look}
+        // What someone does next, such as changing a row, has to know what is looked for.
+        onBlur={() => {
+          if (waiting.current !== undefined) send();
+        }}
+        className="ui-input w-full pl-8.5! text-ellipsis"
+      />
+    </span>
   );
 }

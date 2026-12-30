@@ -2,6 +2,8 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { from, pagesOf } from '@vyoh/server/query';
 import { Button } from '@vyoh/ui/button';
+import { Icon } from '@vyoh/ui/icon';
+import { folderIcon, plusIcon } from '@vyoh/ui/icons';
 import { ListEnd } from '@vyoh/ui/list-end';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -81,7 +83,10 @@ export function ListPage() {
         >
           Artifacts
         </h1>
-        <Button onClick={() => setAdding({})}>Add</Button>
+        <Button onClick={() => setAdding({})}>
+          <Icon of={plusIcon} />
+          Add
+        </Button>
       </header>
       <div className="mt-6 gap-10 md:grid md:grid-cols-[12rem_minmax(0,1fr)]">
         <div className="max-md:hidden">
@@ -294,7 +299,8 @@ function Row({ artifact, withFolder }: { artifact: Artifact; withFolder: boolean
       </span>
       <span className="flex gap-3 text-[0.8125rem] text-muted-foreground sm:contents">
         {withFolder && (
-          <span className={`truncate sm:w-24 ${folder ? '' : 'max-sm:hidden'}`}>
+          <span className={`truncate sm:w-28 ${folder ? '' : 'max-sm:hidden'}`}>
+            {folder && <Icon of={folderIcon} className="mr-1" />}
             {folder?.name}
           </span>
         )}
