@@ -428,6 +428,22 @@ test('reloads once when a file from before a deploy is gone', async ({ page }) =
   expect(reloads).toBe(0);
 });
 
+test('keeps a choice for dark after a reload, also when the system is light', async ({ page }) => {
+  await fillList(page);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await background();
+  const dark = page.getByRole('radio', { name: 'Dark' });
+  await dark.check();
+  await expect.poll(background).not.toBe(light);
+  const chosen = await background();
+
+  await page.reload();
+  await expect(dark).toBeChecked();
+  expect(await background()).toBe(chosen);
+});
+
 test('has a look that everyone can read', async ({ page }) => {
   await page.goto('/');
   expect(await checkLook(page)).toEqual([]);
