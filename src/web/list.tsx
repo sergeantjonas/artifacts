@@ -5,6 +5,7 @@ import { Button } from '@vyoh/ui/button';
 import { Icon } from '@vyoh/ui/icon';
 import { folderIcon, plusIcon } from '@vyoh/ui/icons';
 import { ListEnd } from '@vyoh/ui/list-end';
+import { ModeSwitch } from '@vyoh/ui/mode-switch';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import * as z from 'zod/mini';
@@ -83,10 +84,17 @@ export function ListPage() {
         >
           Artifacts
         </h1>
-        <Button onClick={() => setAdding({})}>
-          <Icon of={plusIcon} />
-          Add
-        </Button>
+        <div className="flex items-center gap-2.5">
+          {/* On a phone the title and “Add” leave no room for it, so it is at the end there.
+              The margin is for its border, or the header would be 2 px higher. */}
+          <div className="-my-px max-sm:hidden">
+            <ModeSwitch />
+          </div>
+          <Button onClick={() => setAdding({})}>
+            <Icon of={plusIcon} />
+            Add
+          </Button>
+        </div>
       </header>
       <div className="mt-6 gap-10 md:grid md:grid-cols-[12rem_minmax(0,1fr)]">
         <div className="max-md:hidden">
@@ -145,6 +153,9 @@ export function ListPage() {
               </Button>
             </div>
           )}
+          <div className="mt-4 sm:hidden">
+            <ModeSwitch />
+          </div>
         </div>
       </div>
       <Drop
