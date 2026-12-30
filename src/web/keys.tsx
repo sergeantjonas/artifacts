@@ -5,6 +5,8 @@ import { Button } from '@vyoh/ui/button';
 import { Dialog } from '@vyoh/ui/dialog';
 import { Field } from '@vyoh/ui/field';
 import { useForm } from '@vyoh/ui/form';
+import { Icon } from '@vyoh/ui/icon';
+import { plusIcon } from '@vyoh/ui/icons';
 import { Messages, tell } from '@vyoh/ui/message';
 import { useRef, useState } from 'react';
 import * as z from 'zod/mini';
@@ -42,7 +44,10 @@ export function KeysPage() {
         >
           Keys
         </h1>
-        <Button onClick={() => setMaking(true)}>New key</Button>
+        <Button onClick={() => setMaking(true)}>
+          <Icon of={plusIcon} />
+          New key
+        </Button>
       </header>
       <p className="mt-2 max-w-prose text-muted-foreground">
         With a key a program finds, reads, adds and replaces artifacts, without the password. It
