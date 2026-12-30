@@ -204,10 +204,12 @@ test('refuses what holds a secret, and what does not fit, and then keeps nothing
   expect(await db.$count(keyAdditions)).toBe(0);
 });
 
-test('a key adds 20 MB in 24 hours, also when some of it is removed for good', async () => {
+test('a key adds 100 MB in 24 hours, also when some of it is removed for good', async () => {
   const { id: keyId, key } = await newKey();
   const other = await newKey('Cloud');
   const large = (letter: string) => page(letter, letter.repeat(4_900_000));
+  // Most of it is there already, so that four large ones are enough.
+  await db.insert(keyAdditions).values({ keyId, size: 80_000_000 });
   const ids = [newId(), newId(), newId(), newId()];
   for (const [i, id] of ids.entries()) {
     expect((await store(key, id, large(String(i)))).statusCode).toBe(200);
@@ -220,7 +222,7 @@ test('a key adds 20 MB in 24 hours, also when some of it is removed for good', a
 
   const refused = await store(key, newId(), large('5'));
   expect(refused.statusCode).toBe(413);
-  expect(refused.json().message).toMatch(/at most 20 MB in 24 hours.* again on .*\d\d:\d\d/);
+  expect(refused.json().message).toMatch(/at most 100 MB in 24 hours.* again on .*\d\d:\d\d/);
   expect((await store(other.key, newId(), page('Other'))).statusCode).toBe(200);
   // The owner is not held back.
   expect((await put(newId(), 'Mine')).statusCode).toBe(200);

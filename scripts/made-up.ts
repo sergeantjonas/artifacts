@@ -95,7 +95,7 @@ const list: Shot = {
   path: '/',
   ready: async (page) => {
     await page.getByRole('link', { name: 'Walks from a station' }).waitFor();
-    await page.getByText('23 of 100 MB').waitFor();
+    await page.getByText('23 of 300 MB').waitFor();
   },
 };
 const artifact: Shot = {

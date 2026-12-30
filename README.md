@@ -37,7 +37,7 @@ written as in an address (`%20` for a space), and `artifact-folder` with the id 
   them, and takes a new one. Going back to one adds it again as the newest. The same file
   twice in a row gives no new version. An old version can go for good, with all others that
   have the same content, also in another artifact.
-- **All files together are 100 MB at most,** with older versions and removed artifacts. A
+- **All files together are 300 MB at most,** with older versions and removed artifacts. A
   content that is there more than once counts once.
 - **Scripts, styles and fonts** load from the hosts that claude.ai allows its artifacts.
   Data and pictures from elsewhere do not, and neither does `window.claude`.
@@ -66,7 +66,7 @@ artifact get 28a498b4-… > page.html
   sends only its hash. `artifact key` then asks for it, and puts it in the keychain of the Mac.
 - **A key finds, reads, adds and replaces.** It does not remove, move, rename or go back. So
   whatever comes in with it can be undone in the app, where each key lists that.
-- **A key adds at most 20 MB in 24 hours,** and each version counts for 50 kB at least.
+- **A key adds at most 100 MB in 24 hours,** and each version counts for 50 kB at least.
   Removing gives nothing back.
 - **The server refuses a page with the shape of a known key,** such as one of GitHub or AWS. A
   password in plain words passes. The form in the app only warns.

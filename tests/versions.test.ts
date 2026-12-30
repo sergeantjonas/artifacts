@@ -95,13 +95,13 @@ test('a title that was typed stays when a new file comes', async () => {
   expect(await shown(id)).toContain('<title>Two</title>');
 });
 
-test('100 MB is the most for all files, with older versions and removed artifacts', async () => {
+test('300 MB is the most for all files, with older versions and removed artifacts', async () => {
   const removed = newId();
   await put(removed, 'Removed');
   await db.update(artifacts).set({ removedAt: sql`now()` });
   const room = page('Fits').length;
   const [{ used = 0 } = {}] = await db.select({ used: sql`sum(size)`.mapWith(Number) }).from(files);
-  const size = 100_000_000 - used - room;
+  const size = 300_000_000 - used - room;
   await db.insert(files).values({ hash: 'large', bytes: Buffer.from(''), size });
 
   const id = newId();

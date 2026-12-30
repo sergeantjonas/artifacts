@@ -3,11 +3,11 @@ import { artifactPathSchema } from './artifacts.ts';
 import { lineSchema } from './page.ts';
 
 /** What one key may add in 24 hours, in bytes, so that it cannot fill everything at once. */
-export const MOST_A_DAY = 20_000_000;
+export const MOST_A_DAY = 100_000_000;
 
 /**
  * What each version counts for at least, also with a content that is there already. So a key
- * makes no more than 400 of them in 24 hours.
+ * makes no more than 2,000 of them in 24 hours.
  */
 export const COUNTS_AT_LEAST = 50_000;
 
